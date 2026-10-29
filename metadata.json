@@ -1,0 +1,9 @@
+{
+  "name": "Inventory Hub",
+  "description": "Aplikasi Terpadu Operasional Retail & Inventory Control: BA PI, BA Pra PI, BA Retur Barang dengan Impor Excel & Scan PDA, dan Cetak Barcode EPPOS 33x15mm.",
+  "requestFramePermissions": [
+    "android.permission.INTERNET",
+    "android.permission.CAMERA"
+  ],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
