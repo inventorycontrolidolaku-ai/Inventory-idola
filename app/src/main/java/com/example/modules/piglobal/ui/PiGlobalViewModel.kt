@@ -43,6 +43,19 @@ data class SkuDraftRow(
         get() = if (kriteria == "__OTHER__") customKriteria.trim() else kriteria
 }
 
+data class SchedulePrefillMonitoring(
+    val storeName: String,
+    val dateIso: String,
+    val nonce: Long = System.currentTimeMillis()
+)
+
+data class SchedulePrefillIdentifikasi(
+    val storeName: String,
+    val dateIso: String,
+    val tim: String,
+    val nonce: Long = System.currentTimeMillis()
+)
+
 class PiGlobalViewModel(application: Application) : AndroidViewModel(application) {
     private val database = PiGlobalDatabase.getDatabase(application)
     private val repository = PiGlobalRepository(database, application)
@@ -84,6 +97,43 @@ class PiGlobalViewModel(application: Application) : AndroidViewModel(application
     private val _skuDraftRows = MutableStateFlow<List<SkuDraftRow>>(listOf(SkuDraftRow()))
     val skuDraftRows: StateFlow<List<SkuDraftRow>> = _skuDraftRows.asStateFlow()
 
+    // Prefill triggers from Jadwal PI
+    private val _monitoringSchedulePrefill = MutableStateFlow<SchedulePrefillMonitoring?>(null)
+    val monitoringSchedulePrefill: StateFlow<SchedulePrefillMonitoring?> = _monitoringSchedulePrefill.asStateFlow()
+
+    private val _identifikasiSchedulePrefill = MutableStateFlow<SchedulePrefillIdentifikasi?>(null)
+    val identifikasiSchedulePrefill: StateFlow<SchedulePrefillIdentifikasi?> = _identifikasiSchedulePrefill.asStateFlow()
+
+    fun prefillMonitoringFromSchedule(storeName: String, dateIso: String) {
+        _monitoringSchedulePrefill.value = SchedulePrefillMonitoring(
+            storeName = storeName.trim(),
+            dateIso = dateIso.trim()
+        )
+    }
+
+    fun consumeMonitoringSchedulePrefill() {
+        _monitoringSchedulePrefill.value = null
+    }
+
+    fun prefillIdentifikasiFromSchedule(storeName: String, dateIso: String, teamOrLeader: String) {
+        val normalizedTeam = when {
+            teamOrLeader.contains("ZAE", ignoreCase = true) || teamOrLeader.contains("Zaenal", ignoreCase = true) ->
+                PiConstants.TIM_LIST.firstOrNull { it.contains("Zaenal", ignoreCase = true) } ?: ""
+            teamOrLeader.contains("ISN", ignoreCase = true) || teamOrLeader.contains("Ihsan", ignoreCase = true) ->
+                PiConstants.TIM_LIST.firstOrNull { it.contains("Ihsan", ignoreCase = true) } ?: ""
+            else -> PiConstants.TIM_LIST.firstOrNull { it.equals(teamOrLeader, ignoreCase = true) } ?: ""
+        }
+        _identifikasiSchedulePrefill.value = SchedulePrefillIdentifikasi(
+            storeName = storeName.trim(),
+            dateIso = dateIso.trim(),
+            tim = normalizedTeam
+        )
+    }
+
+    fun consumeIdentifikasiSchedulePrefill() {
+        _identifikasiSchedulePrefill.value = null
+    }
+
     init {
         viewModelScope.launch {
             val savedMon = repository.getConfig("monitoring_api_url")
@@ -92,8 +142,10 @@ class PiGlobalViewModel(application: Application) : AndroidViewModel(application
             val savedIden = repository.getConfig("identifikasi_api_url")
             if (!savedIden.isNullOrBlank()) _identifikasiUrl.value = savedIden
 
-            // Test connection on startup
-            testConnection(_monitoringUrl.value)
+            // Sync full store list (Jadwal PI + Monitoring + BA + Identifikasi) & connection in background
+            launch { testConnection(_monitoringUrl.value) }
+            launch { repository.syncAllStoresFromRemote(_identifikasiUrl.value, _monitoringUrl.value) }
+            launch { repository.refreshIdentifikasiRecordsOnly(_identifikasiUrl.value) }
         }
     }
 
@@ -261,10 +313,10 @@ class PiGlobalViewModel(application: Application) : AndroidViewModel(application
     fun fetchStoresFromSpreadsheet() {
         viewModelScope.launch {
             _isSyncing.value = true
-            val res = repository.fetchMonitoringFromRemote(_monitoringUrl.value)
+            val res = repository.syncAllStoresFromRemote(_identifikasiUrl.value, _monitoringUrl.value)
             _isSyncing.value = false
             if (res.isSuccess) {
-                val (tokoCount, dataCount) = res.getOrThrow()
+                val tokoCount = res.getOrThrow()
                 showToast("Sukses sinkron: $tokoCount toko dari spreadsheet!")
             } else {
                 showToast("Gagal memuat toko: ${res.exceptionOrNull()?.message}")
@@ -377,20 +429,20 @@ class PiGlobalViewModel(application: Application) : AndroidViewModel(application
     fun refreshIdentifikasiFromRemote() {
         viewModelScope.launch {
             _isSyncing.value = true
-            // Try quick records-only sync first to be fast
+            val storeRes = repository.syncAllStoresFromRemote(_identifikasiUrl.value, _monitoringUrl.value)
             val recRes = repository.refreshIdentifikasiRecordsOnly(_identifikasiUrl.value)
-            _isSyncing.value = false
             if (recRes.isSuccess) {
+                _isSyncing.value = false
                 val dataCount = recRes.getOrThrow()
-                showToast("Sinkron sukses: $dataCount data temuan dari spreadsheet")
+                val tokoCount = storeRes.getOrNull() ?: stores.value.size
+                showToast("Sinkron sukses: $dataCount temuan & $tokoCount toko")
             } else {
                 // Fallback to bootstrap if records endpoint failed
-                _isSyncing.value = true
                 val res = repository.fetchIdentifikasiFromRemote(_identifikasiUrl.value)
                 _isSyncing.value = false
                 if (res.isSuccess) {
-                    val (_, dataCount) = res.getOrThrow()
-                    showToast("Sinkron sukses: $dataCount data temuan dari spreadsheet")
+                    val (tokoCount, dataCount) = res.getOrThrow()
+                    showToast("Sinkron sukses: $dataCount temuan & $tokoCount toko")
                 } else {
                     showToast("Gagal refresh: ${res.exceptionOrNull()?.message}")
                 }

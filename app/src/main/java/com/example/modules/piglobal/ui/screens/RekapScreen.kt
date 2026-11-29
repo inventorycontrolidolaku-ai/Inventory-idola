@@ -45,6 +45,9 @@ import com.example.modules.piglobal.ui.components.SectionHeader
 import com.example.modules.piglobal.ui.components.StatCard
 import com.example.modules.piglobal.ui.theme.*
 import com.example.modules.piglobal.util.PiConstants
+import com.example.ui.theme.HubResponsivePair
+import com.example.ui.theme.HubResponsiveThree
+import com.example.ui.theme.LocalHubViewportSpec
 import kotlin.math.abs
 
 @Composable
@@ -124,21 +127,23 @@ fun RekapScreen(viewModel: PiGlobalViewModel) {
             .sortedByDescending { it.count }
     }
 
+    val spec = LocalHubViewportSpec.current
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(spec.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(spec.itemSpacing)
     ) {
         // Period filter header
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = SlateCardBg),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(spec.cardPadding)) {
                     SectionHeader(
                         title = "Rekapitulasi Analitik",
                         subtitle = if (selectedPeriod == "Semua") "Semua Periode" else "Periode $selectedPeriod"
@@ -191,42 +196,38 @@ fun RekapScreen(viewModel: PiGlobalViewModel) {
         // Summary Statistics Grid
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    StatCard("Total Temuan", PiConstants.formatNumber(totalCount.toLong()), BrandBlue, Modifier.weight(1f))
-                    StatCard("Toko Terlibat", "$distinctStores", Slate900, Modifier.weight(1f))
-                    StatCard("Tim PI", "$distinctTims", Slate900, Modifier.weight(1f))
-                }
+                HubResponsiveThree(
+                    spacing = 10.dp,
+                    first = { m -> StatCard("Total Temuan", PiConstants.formatNumber(totalCount.toLong()), BrandBlueAccent, m) },
+                    second = { m -> StatCard("Toko Terlibat", "$distinctStores", Slate900, m) },
+                    third = { m -> StatCard("Tim PI", "$distinctTims", Slate900, m) }
+                )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    StatCard("Item Plus", PiConstants.formatSigned(totalPlus), StatusGreen, Modifier.weight(1f))
-                    StatCard("Item Minus", PiConstants.formatSigned(totalMinus), StatusRed, Modifier.weight(1f))
-                }
+                HubResponsivePair(
+                    horizontalSpacing = 10.dp,
+                    verticalSpacing = 8.dp,
+                    first = { m -> StatCard("Item Plus", PiConstants.formatSigned(totalPlus), StatusGreen, m) },
+                    second = { m -> StatCard("Item Minus", PiConstants.formatSigned(totalMinus), StatusRed, m) }
+                )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    StatCard("∑ |Selisih Qty|", PiConstants.formatNumber(totalAbsQty), Slate900, Modifier.weight(1f))
-                    StatCard("∑ |Selisih Rp|", PiConstants.formatRupiah(totalAbsRp), StatusRed, Modifier.weight(1f))
-                }
+                HubResponsivePair(
+                    horizontalSpacing = 10.dp,
+                    verticalSpacing = 8.dp,
+                    first = { m -> StatCard("∑ |Selisih Qty|", PiConstants.formatNumber(totalAbsQty), Slate900, m) },
+                    second = { m -> StatCard("∑ |Selisih Rp|", PiConstants.formatRupiah(totalAbsRp), StatusRed, m) }
+                )
             }
         }
 
         // Table 1: Rekap Per Kriteria
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = SlateCardBg),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(spec.cardPadding)) {
                     SectionHeader(title = "Rekap Per Kriteria Temuan")
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -274,12 +275,12 @@ fun RekapScreen(viewModel: PiGlobalViewModel) {
         // Table 2: Rekap Per TIM PI
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = SlateCardBg),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(spec.cardPadding)) {
                     SectionHeader(title = "Rekap Per TIM PI")
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -316,12 +317,12 @@ fun RekapScreen(viewModel: PiGlobalViewModel) {
         // Table 3: Rekap Per Toko
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = SlateCardBg),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(spec.cardPadding)) {
                     SectionHeader(title = "Rekap Per Toko")
                     Spacer(modifier = Modifier.height(8.dp))
 

@@ -14,7 +14,8 @@ data class StockOpname(
     val checklist: List<String> = List(11) { "" }, // "Ya" or ""
     val lainnya: List<String> = emptyList(),
     val usulan: List<String> = listOf(""),
-    val timestamp: String = ""
+    val timestamp: String = "",
+    val isSynced: Boolean = true
 )
 
 object StockOpnameConstants {

@@ -56,28 +56,40 @@ import com.example.modules.piglobal.ui.PiGlobalViewModel
 import com.example.modules.piglobal.ui.components.SectionHeader
 import com.example.modules.piglobal.ui.theme.*
 import com.example.modules.piglobal.util.PiConstants
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.hubAdaptiveDialogWidth
+import com.example.ui.theme.minActionHeight
 
 @Composable
 fun PiGlobalSettingsDialog(
     viewModel: PiGlobalViewModel,
     onDismiss: () -> Unit
 ) {
+    val spec = LocalHubViewportSpec.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.hubAdaptiveDialogWidth(),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Settings, contentDescription = null, tint = BrandBlue)
+                Icon(Icons.Default.Settings, contentDescription = null, tint = BrandBlueAccent)
                 Spacer(Modifier.width(8.dp))
                 Text("Pengaturan PI Global", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         },
         text = {
-            Box(modifier = Modifier.fillMaxWidth().height(480.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (spec.isCompactPda) 340.dp else 480.dp)
+            ) {
                 PiGlobalSettingsContent(viewModel = viewModel)
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.minActionHeight(42.dp)
+            ) {
                 Text("Tutup")
             }
         }
@@ -86,6 +98,7 @@ fun PiGlobalSettingsDialog(
 
 @Composable
 fun PiGlobalSettingsContent(viewModel: PiGlobalViewModel) {
+    val spec = LocalHubViewportSpec.current
     val monUrl by viewModel.monitoringUrl.collectAsState()
     val idenUrl by viewModel.identifikasiUrl.collectAsState()
     val connectionStatus by viewModel.connectionStatus.collectAsState()
@@ -99,19 +112,19 @@ fun PiGlobalSettingsContent(viewModel: PiGlobalViewModel) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(spec.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(spec.itemSpacing)
     ) {
         // Connection settings card
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = SlateCardBg),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    SectionHeader(title = "Pengaturan Google Apps Script", subtitle = "Web App Endpoint")
+                Column(modifier = Modifier.padding(spec.cardPadding)) {
+                    SectionHeader(title = "Sinkronisasi Cloud PI Global", subtitle = "Monitoring & Identifikasi PI")
 
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -122,64 +135,26 @@ fun PiGlobalSettingsContent(viewModel: PiGlobalViewModel) {
                         fontSize = 12.5.sp
                     )
 
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = "Koneksi ke spreadsheet Monitoring Hasil PI & Identifikasi Hasil PI sudah terkonfigurasi otomatis.",
+                        fontSize = 11.5.sp,
+                        color = Slate500
+                    )
+
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    OutlinedTextField(
-                        value = monInput,
-                        onValueChange = { monInput = it },
-                        label = { Text("URL Web App Ceklis Monitoring") },
-                        placeholder = { Text("https://script.google.com/macros/s/.../exec") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = false,
-                        maxLines = 3,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = BrandBlue,
-                            unfocusedBorderColor = Slate200
-                        )
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    OutlinedTextField(
-                        value = idenInput,
-                        onValueChange = { idenInput = it },
-                        label = { Text("URL Web App Identifikasi PI") },
-                        placeholder = { Text("https://script.google.com/macros/s/.../exec") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = false,
-                        maxLines = 3,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = BrandBlue,
-                            unfocusedBorderColor = Slate200
-                        )
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    OutlinedButton(
+                        onClick = { viewModel.testConnection(monUrl) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minActionHeight(),
+                        shape = RoundedCornerShape(10.dp)
                     ) {
-                        OutlinedButton(
-                            onClick = { viewModel.testConnection(monInput) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Icon(imageVector = Icons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Uji Koneksi", fontSize = 12.sp)
-                        }
-
-                        Button(
-                            onClick = { viewModel.saveConfigUrls(monInput, idenInput) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Icon(imageVector = Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Simpan", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
+                        Icon(imageVector = Icons.Default.CloudDone, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Uji Koneksi Server", fontSize = 12.sp)
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -189,7 +164,9 @@ fun PiGlobalSettingsContent(viewModel: PiGlobalViewModel) {
                         enabled = !isSyncing,
                         colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
                         shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minActionHeight()
                     ) {
                         if (isSyncing) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
@@ -206,28 +183,24 @@ fun PiGlobalSettingsContent(viewModel: PiGlobalViewModel) {
         // Master Toko Card
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = SlateCardBg),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                Column(modifier = Modifier.padding(spec.cardPadding)) {
+                    SectionHeader(title = "Master Toko Spreadsheet (${stores.size})")
+                    Button(
+                        onClick = { viewModel.fetchStoresFromSpreadsheet() },
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minActionHeight()
                     ) {
-                        SectionHeader(title = "Master Toko Spreadsheet (${stores.size})")
-
-                        Button(
-                            onClick = { viewModel.fetchStoresFromSpreadsheet() },
-                            colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Tarik Toko", fontSize = 11.5.sp)
-                        }
+                        Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Tarik Toko", fontSize = 11.5.sp)
                     }
 
                     Spacer(modifier = Modifier.height(4.dp))
@@ -250,7 +223,7 @@ fun PiGlobalSettingsContent(viewModel: PiGlobalViewModel) {
                             stores.forEach { store ->
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFFF8FAFC),
+                                color = Slate100,
                                 border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -289,28 +262,24 @@ fun PiGlobalSettingsContent(viewModel: PiGlobalViewModel) {
     // Master SKU Barang Card
     item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = SlateCardBg),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                Column(modifier = Modifier.padding(spec.cardPadding)) {
+                    SectionHeader(title = "Master SKU Barang (${skus.size})")
+                    Button(
+                        onClick = { viewModel.fetchMasterSkusFromSpreadsheet() },
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minActionHeight()
                     ) {
-                        SectionHeader(title = "Master SKU Barang (${skus.size})")
-
-                        Button(
-                            onClick = { viewModel.fetchMasterSkusFromSpreadsheet() },
-                            colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Tarik Master SKU", fontSize = 11.5.sp)
-                        }
+                        Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Tarik Master SKU", fontSize = 11.5.sp)
                     }
 
                     Spacer(modifier = Modifier.height(4.dp))
@@ -333,7 +302,7 @@ fun PiGlobalSettingsContent(viewModel: PiGlobalViewModel) {
                             skus.take(5).forEach { sku ->
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFFF8FAFC),
+                                    color = Slate100,
                                     border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -343,7 +312,7 @@ fun PiGlobalSettingsContent(viewModel: PiGlobalViewModel) {
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(sku.sku, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = BrandBlue)
+                                            Text(sku.sku, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = BrandBlueAccent)
                                             Text(sku.nama, fontSize = 11.sp, color = Slate700)
                                         }
                                         if (sku.harga > 0) {
@@ -374,13 +343,13 @@ fun PiGlobalSettingsContent(viewModel: PiGlobalViewModel) {
         // About Application Card
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = SlateCardBg),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Slate200)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(imageVector = Icons.Default.Info, contentDescription = null, tint = BrandBlue)
+                        Icon(imageVector = Icons.Default.Info, contentDescription = null, tint = BrandBlueAccent)
                         Text("Tentang Aplikasi", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                     Spacer(modifier = Modifier.height(6.dp))

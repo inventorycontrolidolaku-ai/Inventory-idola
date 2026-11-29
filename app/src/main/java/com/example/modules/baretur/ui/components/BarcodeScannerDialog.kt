@@ -94,12 +94,25 @@ import com.example.modules.baretur.data.model.BarangReturItem
 import com.example.modules.baretur.util.BarcodeAnalyzer
 import com.example.modules.baretur.util.FormatUtil
 import com.example.modules.barcode.ui.BarcodeVisualGraphic
+import com.example.ui.theme.HubAccent
+import com.example.ui.theme.HubBlueSoft
+import com.example.ui.theme.HubInkMuted
+import com.example.ui.theme.HubInkPrimary
+import com.example.ui.theme.HubStatusError
+import com.example.ui.theme.HubStatusErrorBg
+import com.example.ui.theme.HubStatusWarning
+import com.example.ui.theme.HubStatusWarningBg
+import com.example.ui.theme.HubSubtleBg
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.hubAdaptiveDialogWidth
+import com.example.ui.theme.minActionHeight
+import com.example.ui.theme.pdaScannerEnter
 import java.util.concurrent.Executors
 
-val GreenDarkRetur = Color(0xFF0F5132)
-val GreenLightRetur = Color(0xFFD1E7DD)
-val GreenPrimaryRetur = Color(0xFF198754)
-val RedDangerRetur = Color(0xFFDC3545)
+val GreenDarkRetur = Color(0xFF0F358E)
+val GreenLightRetur = Color(0xFFE0EAFF)
+val GreenPrimaryRetur = Color(0xFF1546B5)
+val RedDangerRetur = Color(0xFFDC2626)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,6 +126,7 @@ fun BarcodeScannerDialog(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val spec = LocalHubViewportSpec.current
 
     var pdaSkuInput by remember { mutableStateOf("") }
     var selectedAlasan by remember { mutableStateOf("Rusak/Mati") }
@@ -166,23 +180,28 @@ fun BarcodeScannerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = 750.dp)
+            .hubAdaptiveDialogWidth()
+            .heightIn(max = if (spec.isShortHeight) 520.dp else 740.dp)
             .testTag("dialog_barcode_scanner_pda"),
         confirmButton = {
             Button(
                 onClick = onCommitQueue,
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur),
                 enabled = queue.isNotEmpty(),
-                modifier = Modifier.testTag("btn_commit_scan_queue")
+                modifier = Modifier
+                    .minActionHeight(42.dp)
+                    .testTag("btn_commit_scan_queue")
             ) {
                 Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Tambahkan ke Tabel (${queue.sumOf { it.qty }} pcs)")
+                Text("Tambahkan (${queue.sumOf { it.qty }} pcs)", fontSize = 12.sp)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.minActionHeight(42.dp)
+            ) {
                 Text("Tutup")
             }
         },
@@ -192,15 +211,18 @@ fun BarcodeScannerDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Default.PointOfSale, contentDescription = null, tint = GreenPrimaryRetur)
                     Spacer(Modifier.width(8.dp))
                     Column {
-                        Text("Scan Barcode PDA", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text("Mendukung Scanner Handheld & Barcode Tercetak", fontSize = 10.5.sp, color = Color.Gray)
+                        Text("Scan Barcode PDA", fontWeight = FontWeight.Bold, fontSize = if (spec.isNarrowWidth) 14.5.sp else 16.sp)
+                        Text("Scanner Handheld & Barcode", fontSize = 10.5.sp, color = HubInkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                IconButton(onClick = onDismiss) {
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(44.dp)
+                ) {
                     Icon(Icons.Default.Close, contentDescription = "Tutup")
                 }
             }
@@ -212,13 +234,13 @@ fun BarcodeScannerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFFEF3C7))
+                        .background(HubStatusWarningBg)
                         .padding(horizontal = 10.dp, vertical = 7.dp)
                 ) {
                     Text(
                         "Pindai barcode stiker tercetak (misal: EPPOS / Idolmart) atau SKU. Data nama & harga otomatis terbaca sesuai master catalog.",
                         fontSize = 11.sp,
-                        color = Color(0xFF92400E),
+                        color = HubStatusWarning,
                         lineHeight = 15.sp
                     )
                 }
@@ -239,8 +261,8 @@ fun BarcodeScannerDialog(
                         label = { Text("Scanner PDA / Teks", fontSize = 11.5.sp) },
                         leadingIcon = { Icon(Icons.Default.Keyboard, contentDescription = null, modifier = Modifier.size(16.dp)) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = GreenLightRetur,
-                            selectedLabelColor = GreenDarkRetur
+                            selectedContainerColor = HubBlueSoft,
+                            selectedLabelColor = HubAccent
                         ),
                         modifier = Modifier.weight(1f)
                     )
@@ -257,8 +279,8 @@ fun BarcodeScannerDialog(
                         label = { Text("Kamera HP", fontSize = 11.5.sp) },
                         leadingIcon = { Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp)) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = GreenLightRetur,
-                            selectedLabelColor = GreenDarkRetur
+                            selectedContainerColor = HubBlueSoft,
+                            selectedLabelColor = HubAccent
                         ),
                         modifier = Modifier.weight(1f)
                     )
@@ -277,7 +299,7 @@ fun BarcodeScannerDialog(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(140.dp)
+                                    .height(if (spec.isCompactPda) 110.dp else 140.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .border(1.5.dp, GreenPrimaryRetur, RoundedCornerShape(10.dp))
                             ) {
@@ -396,6 +418,7 @@ fun BarcodeScannerDialog(
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(focusRequester)
+                            .pdaScannerEnter { submitScan() }
                             .testTag("input_scan_barcode_pda"),
                         leadingIcon = {
                             Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = GreenPrimaryRetur)
@@ -414,7 +437,7 @@ fun BarcodeScannerDialog(
                         onClick = { submitScan() },
                         colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur),
                         modifier = Modifier
-                            .height(56.dp)
+                            .minActionHeight(52.dp)
                             .testTag("btn_tambah_scan_pda")
                     ) {
                         Icon(Icons.Default.Add, contentDescription = "Tambah")
@@ -425,13 +448,13 @@ fun BarcodeScannerDialog(
                 lastScannedInfo?.let { msg ->
                     Spacer(Modifier.height(6.dp))
                     Surface(
-                        color = GreenLightRetur,
+                        color = HubBlueSoft,
                         shape = RoundedCornerShape(6.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             msg,
-                            color = GreenDarkRetur,
+                            color = HubAccent,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -452,12 +475,12 @@ fun BarcodeScannerDialog(
                             "Item Yang Sudah Di-scan (${queue.size} jenis)",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.5.sp,
-                            color = MaterialTheme.colorScheme.primary
+                            color = HubAccent
                         )
                         Text(
                             "Total Qty: ${queue.sumOf { it.qty }} pcs",
                             fontSize = 10.5.sp,
-                            color = Color.Gray
+                            color = HubInkMuted
                         )
                     }
                     if (queue.isNotEmpty()) {
@@ -473,7 +496,7 @@ fun BarcodeScannerDialog(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(210.dp),
+                        .height(if (spec.isCompactPda) 140.dp else 210.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = CardDefaults.outlinedCardBorder()
                 ) {
@@ -485,10 +508,10 @@ fun BarcodeScannerDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = Color.LightGray, modifier = Modifier.size(36.dp))
+                                Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = HubInkMuted, modifier = Modifier.size(36.dp))
                                 Spacer(Modifier.height(6.dp))
-                                Text("Belum ada barcode yang di-scan", color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                Text("Arahkan scanner PDA ke stiker barcode untuk memulai", color = Color.LightGray, fontSize = 10.5.sp, textAlign = TextAlign.Center)
+                                Text("Belum ada barcode yang di-scan", color = HubInkMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                Text("Arahkan scanner PDA ke stiker barcode untuk memulai", color = HubInkMuted, fontSize = 10.5.sp, textAlign = TextAlign.Center)
                             }
                         }
                     } else {
@@ -539,7 +562,7 @@ fun ScannedQueueItemCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("item_scanned_${item.sku}"),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
+        colors = CardDefaults.cardColors(containerColor = HubSubtleBg),
         border = CardDefaults.outlinedCardBorder(),
         shape = RoundedCornerShape(8.dp)
     ) {
@@ -560,13 +583,13 @@ fun ScannedQueueItemCard(
                 )
 
                 Surface(
-                    color = Color(0xFFFEE2E2),
+                    color = HubStatusErrorBg,
                     shape = RoundedCornerShape(4.dp),
                     modifier = Modifier.padding(start = 6.dp)
                 ) {
                     Text(
                         item.alasan,
-                        color = Color(0xFF991B1B),
+                        color = HubStatusError,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -583,26 +606,27 @@ fun ScannedQueueItemCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
-                    color = Color(0xFFE2E8F0),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     shape = RoundedCornerShape(4.dp)
                 ) {
                     Text(
                         "SKU: ${item.sku}",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
+                        color = HubInkPrimary,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                     )
                 }
 
                 if (item.barcode.isNotBlank() && item.barcode != item.sku) {
                     Surface(
-                        color = Color(0xFFEFF6FF),
+                        color = HubBlueSoft,
                         shape = RoundedCornerShape(4.dp)
                     ) {
                         Text(
                             "Barcode: ${item.barcode}",
                             fontSize = 10.sp,
-                            color = Color(0xFF1D4ED8),
+                            color = HubAccent,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                         )
@@ -616,7 +640,7 @@ fun ScannedQueueItemCard(
                         FormatUtil.formatRupiah(item.harga),
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = GreenDarkRetur
+                        color = HubAccent
                     )
                 }
             }
@@ -633,31 +657,30 @@ fun ScannedQueueItemCard(
                 OutlinedButton(
                     onClick = onPreview,
                     shape = RoundedCornerShape(6.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                     modifier = Modifier
-                        .height(32.dp)
+                        .minActionHeight(42.dp)
                         .testTag("btn_preview_scanned_${item.sku}")
                 ) {
                     Icon(
                         Icons.Default.Visibility,
                         contentDescription = "Pratinjau Label",
-                        modifier = Modifier.size(13.dp),
-                        tint = GreenPrimaryRetur
+                        modifier = Modifier.size(14.dp),
+                        tint = HubAccent
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("Preview Label", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = GreenDarkRetur)
+                    Text("Preview", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HubAccent)
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Minus button (Touch target 48dp)
                     IconButton(
                         onClick = { onQtyChanged(-1) },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = Color(0xFFE2E8F0),
-                            modifier = Modifier.size(24.dp)
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.size(26.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(Icons.Default.Remove, contentDescription = "Kurang", modifier = Modifier.size(14.dp))
@@ -666,41 +689,37 @@ fun ScannedQueueItemCard(
                     }
 
                     Text(
-                        "${item.qty} pcs",
+                        "${item.qty}",
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                        color = GreenPrimaryRetur
+                        modifier = Modifier.padding(horizontal = 2.dp),
+                        color = HubAccent
                     )
 
-                    // Plus button (Touch target 48dp)
                     IconButton(
                         onClick = { onQtyChanged(1) },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = GreenLightRetur,
-                            modifier = Modifier.size(24.dp)
+                            color = HubBlueSoft,
+                            modifier = Modifier.size(26.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Add, contentDescription = "Tambah", modifier = Modifier.size(14.dp), tint = GreenDarkRetur)
+                                Icon(Icons.Default.Add, contentDescription = "Tambah", modifier = Modifier.size(14.dp), tint = HubAccent)
                             }
                         }
                     }
 
-                    Spacer(Modifier.width(4.dp))
-
-                    // Delete button (Touch target 48dp)
                     IconButton(
                         onClick = onDelete,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             Icons.Default.Delete,
                             contentDescription = "Hapus",
                             tint = RedDangerRetur,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -719,10 +738,12 @@ fun ScannedItemLabelPreviewDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.hubAdaptiveDialogWidth(),
         confirmButton = {
             Button(
                 onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur)
+                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur),
+                modifier = Modifier.minActionHeight(42.dp)
             ) {
                 Text("Tutup Pratinjau")
             }
@@ -830,7 +851,7 @@ fun ScannedItemLabelPreviewDialog(
                 // Scanned Details breakdown
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5F9)),
+                    colors = CardDefaults.cardColors(containerColor = HubSubtleBg),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Column(
@@ -841,30 +862,30 @@ fun ScannedItemLabelPreviewDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Kode Terbaca PDA:", fontSize = 11.sp, color = Color.Gray)
+                            Text("Kode Terbaca PDA:", fontSize = 11.sp, color = HubInkMuted)
                             Text(effectiveCode, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace)
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Kondisi / Alasan:", fontSize = 11.sp, color = Color.Gray)
-                            Text(item.alasan, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = Color(0xFFDC2626))
+                            Text("Kondisi / Alasan:", fontSize = 11.sp, color = HubInkMuted)
+                            Text(item.alasan, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = HubStatusError)
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Kuantitas Scan:", fontSize = 11.sp, color = Color.Gray)
-                            Text("${item.qty} pcs", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = GreenDarkRetur)
+                            Text("Kuantitas Scan:", fontSize = 11.sp, color = HubInkMuted)
+                            Text("${item.qty} pcs", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = HubAccent)
                         }
                         if (item.harga > 0) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Total Nilai:", fontSize = 11.sp, color = Color.Gray)
-                                Text(FormatUtil.formatRupiah(item.totalNilai), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = GreenPrimaryRetur)
+                                Text("Total Nilai:", fontSize = 11.sp, color = HubInkMuted)
+                                Text(FormatUtil.formatRupiah(item.totalNilai), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = HubAccent)
                             }
                         }
                     }

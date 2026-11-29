@@ -23,7 +23,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
@@ -77,9 +80,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.modules.baretur.data.model.BaDetailItem
@@ -87,6 +93,17 @@ import com.example.modules.baretur.data.model.BarangReturItem
 import com.example.modules.baretur.util.ExcelHelper
 import com.example.modules.baretur.util.ExcelRow
 import com.example.modules.baretur.util.FormatUtil
+import com.example.ui.theme.HubAccent
+import com.example.ui.theme.HubCardBorder
+import com.example.ui.theme.HubInkMuted
+import com.example.ui.theme.HubResponsivePair
+import com.example.ui.theme.HubStatusSuccess
+import com.example.ui.theme.HubStatusSuccessBg
+import com.example.ui.theme.HubSubtleBg
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.hubAdaptiveDialogWidth
+import com.example.ui.theme.minActionHeight
+import com.example.ui.theme.pdaFormFieldOrder
 
 @Composable
 fun ImportExcelDialog(
@@ -141,11 +158,13 @@ SKU,Qty,Alasan Retur
 8040000000111,1,Lainnya
     """.trimIndent()
 
+    val spec = LocalHubViewportSpec.current
+
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = 660.dp),
+            .hubAdaptiveDialogWidth()
+            .heightIn(max = if (spec.isShortHeight) 500.dp else 660.dp),
         confirmButton = {
             val rowsToCommit = if (selectedTab == 0) {
                 parsedRows
@@ -162,7 +181,9 @@ SKU,Qty,Alasan Retur
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur),
                 enabled = rowsToCommit.isNotEmpty() && !isProcessing,
-                modifier = Modifier.testTag("btn_commit_import_excel")
+                modifier = Modifier
+                    .minActionHeight(42.dp)
+                    .testTag("btn_commit_import_excel")
             ) {
                 Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
@@ -170,7 +191,10 @@ SKU,Qty,Alasan Retur
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.minActionHeight(42.dp)
+            ) { Text("Batal") }
         },
         title = {
             Row(
@@ -178,28 +202,33 @@ SKU,Qty,Alasan Retur
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Default.TableChart, contentDescription = null, tint = GreenPrimaryRetur)
                     Spacer(Modifier.width(8.dp))
                     Column {
-                        Text("Impor Data Item Retur", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text("Mendukung Excel (.xlsx) & CSV", fontSize = 11.sp, color = Color.Gray)
+                        Text("Impor Data Item Retur", fontWeight = FontWeight.Bold, fontSize = if (spec.isCompactPda) 14.5.sp else 16.sp)
+                        Text("Mendukung Excel (.xlsx) & CSV", fontSize = 11.sp, color = HubInkMuted)
                     }
                 }
-                IconButton(onClick = onDismiss) {
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(44.dp)
+                ) {
                     Icon(Icons.Default.Close, contentDescription = "Tutup")
                 }
             }
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // Template Download Banner
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
+                    colors = CardDefaults.cardColors(containerColor = HubStatusSuccessBg),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
@@ -209,39 +238,43 @@ SKU,Qty,Alasan Retur
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Default.Download, contentDescription = null, tint = GreenPrimaryRetur, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Download, contentDescription = null, tint = HubStatusSuccess, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Column {
-                                    Text("Template Resmi Excel Retur", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = GreenDarkRetur)
-                                    Text("Unduh atau bagikan template standar", fontSize = 10.sp, color = Color.DarkGray)
+                                    Text("Template Resmi Excel Retur", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = HubStatusSuccess)
+                                    Text("Unduh atau bagikan template standar", fontSize = 10.sp, color = HubInkMuted)
                                 }
                             }
                         }
                         Spacer(Modifier.height(8.dp))
-                        Row(
+                        HubResponsivePair(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Button(
-                                onClick = { ExcelHelper.shareTemplateFile(context, asXlsx = true) },
-                                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur),
-                                shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Template .XLSX", fontSize = 11.sp)
+                            horizontalSpacing = 6.dp,
+                            verticalSpacing = 6.dp,
+                            first = { mod ->
+                                Button(
+                                    onClick = { ExcelHelper.shareTemplateFile(context, asXlsx = true) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = mod.minActionHeight(42.dp)
+                                ) {
+                                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Template .XLSX", fontSize = 11.sp)
+                                }
+                            },
+                            second = { mod ->
+                                OutlinedButton(
+                                    onClick = { ExcelHelper.shareTemplateFile(context, asXlsx = false) },
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = mod.minActionHeight(42.dp)
+                                ) {
+                                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Template .CSV", fontSize = 11.sp)
+                                }
                             }
-                            OutlinedButton(
-                                onClick = { ExcelHelper.shareTemplateFile(context, asXlsx = false) },
-                                shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Template .CSV", fontSize = 11.sp)
-                            }
-                        }
+                        )
                     }
                 }
 
@@ -309,7 +342,7 @@ SKU,Qty,Alasan Retur
                                             selectedFileName = null
                                             parsedRows = emptyList()
                                         },
-                                        modifier = Modifier.size(24.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
                                         Icon(Icons.Default.Close, contentDescription = "Hapus", modifier = Modifier.size(16.dp))
                                     }
@@ -342,26 +375,26 @@ SKU,Qty,Alasan Retur
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text("${idx + 1}. ${r.sku}", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1.5f))
-                                            Text("${r.qty} pcs", fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = GreenPrimaryRetur, modifier = Modifier.weight(0.7f))
-                                            Text(r.alasan, fontSize = 10.5.sp, color = Color.DarkGray, modifier = Modifier.weight(1.3f))
+                                            Text("${r.qty} pcs", fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = HubAccent, modifier = Modifier.weight(0.7f))
+                                            Text(r.alasan, fontSize = 10.5.sp, color = HubInkMuted, modifier = Modifier.weight(1.3f))
                                         }
-                                        Divider(color = Color(0xFFF1F5F9))
+                                        Divider(color = HubCardBorder)
                                     }
                                 }
                             }
                         } else {
                             Surface(
-                                color = Color(0xFFF8FAFC),
+                                color = HubSubtleBg,
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
                                     Text("Format Kolom Excel yang Didukung:", fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                    Text("Kolom 1: SKU / Kode Barcode", fontSize = 10.5.sp, color = Color.DarkGray)
-                                    Text("Kolom 2: Qty (Jumlah Barang)", fontSize = 10.5.sp, color = Color.DarkGray)
-                                    Text("Kolom 3: Alasan Retur (Rusak/Mati, Pecah/Patah, Kotor, Kemasan Rusak, Lainnya)", fontSize = 10.5.sp, color = Color.DarkGray)
+                                    Text("Kolom 1: SKU / Kode Barcode", fontSize = 10.5.sp, color = HubInkMuted)
+                                    Text("Kolom 2: Qty (Jumlah Barang)", fontSize = 10.5.sp, color = HubInkMuted)
+                                    Text("Kolom 3: Alasan Retur (Rusak/Mati, Pecah/Patah, Kotor, Kemasan Rusak, Lainnya)", fontSize = 10.5.sp, color = HubInkMuted)
                                     Spacer(Modifier.height(4.dp))
-                                    Text("* Nama barang dan harga akan otomatis dicari dan diisi dari Master Barang.", fontSize = 10.sp, color = GreenPrimaryRetur, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+                                    Text("* Nama barang dan harga akan otomatis dicari dan diisi dari Master Barang.", fontSize = 10.sp, color = HubAccent, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
                                 }
                             }
                         }
@@ -406,9 +439,11 @@ fun EmailDialog(
 ) {
     var emailInput by remember { mutableStateOf(initialEmail.ifBlank { "inventorycontrolidolaku@gmail.com" }) }
     var isError by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.hubAdaptiveDialogWidth(),
         confirmButton = {
             Button(
                 onClick = {
@@ -419,6 +454,7 @@ fun EmailDialog(
                         isError = true
                     }
                 },
+                modifier = Modifier.minActionHeight(42.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
             ) {
                 Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -427,7 +463,10 @@ fun EmailDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.minActionHeight(42.dp)
+            ) { Text("Batal") }
         },
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -437,11 +476,15 @@ fun EmailDialog(
             }
         },
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
                 Text(
                     "Masukkan alamat email penerima. Laporan BA dan data item temuan akan dikirimkan otomatis melalui Google Apps Script & tersimpan di Spreadsheet.",
                     fontSize = 12.sp,
-                    color = Color.Gray
+                    color = HubInkMuted
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
@@ -452,7 +495,25 @@ fun EmailDialog(
                     },
                     label = { Text("Email Penerima") },
                     placeholder = { Text("atasan@perusahaan.com, hrd@...") },
-                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Done
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(
+                            focusManager = focusManager,
+                            moveNextOnEnter = false,
+                            onTerminalAction = {
+                                if (emailInput.isNotBlank() && emailInput.contains("@")) {
+                                    onSendEmail(emailInput)
+                                    onDismiss()
+                                } else {
+                                    isError = true
+                                }
+                            }
+                        ),
                     isError = isError,
                     supportingText = {
                         if (isError) {
@@ -483,6 +544,7 @@ fun UpdateStatusDialog(
     var status by remember { mutableStateOf(currentStatus.ifBlank { "Belum Diproses" }) }
     var statusExpanded by remember { mutableStateOf(false) }
 
+    val focusManager = LocalFocusManager.current
     val statusOptions = listOf(
         "Belum Diproses",
         "Dalam Proses Retur",
@@ -493,16 +555,21 @@ fun UpdateStatusDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.hubAdaptiveDialogWidth(),
         confirmButton = {
             Button(
                 onClick = { onSave(realisasi, bukti, status) },
+                modifier = Modifier.minActionHeight(42.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur)
             ) {
                 Text("Simpan Status")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.minActionHeight(42.dp)
+            ) { Text("Batal") }
         },
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -512,7 +579,11 @@ fun UpdateStatusDialog(
             }
         },
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -530,7 +601,14 @@ fun UpdateStatusDialog(
                     onValueChange = { realisasi = it },
                     label = { Text("Tanggal Realisasi (YYYY-MM-DD)") },
                     placeholder = { Text(FormatUtil.todayIso()) },
-                    modifier = Modifier.fillMaxWidth()
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager)
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -538,7 +616,11 @@ fun UpdateStatusDialog(
                     onValueChange = { bukti = it },
                     label = { Text("Nomor Dokumen / Bukti Retur") },
                     placeholder = { Text("contoh: SJ-DC-2026/001") },
-                    modifier = Modifier.fillMaxWidth()
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager, moveNextOnEnter = false)
                 )
                 Spacer(Modifier.height(8.dp))
                 ExposedDropdownMenuBox(
@@ -585,21 +667,38 @@ fun DetailBaDialog(
     onPrint: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
+    val spec = LocalHubViewportSpec.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.hubAdaptiveDialogWidth(),
         confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onPrint != null && !isLoading && items.isNotEmpty()) {
-                    Button(
-                        onClick = onPrint,
-                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur)
-                    ) {
-                        Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Cetak PDF")
+            if (onPrint != null && !isLoading && items.isNotEmpty()) {
+                HubResponsivePair(
+                    horizontalSpacing = 8.dp,
+                    verticalSpacing = 6.dp,
+                    first = { mod ->
+                        Button(
+                            onClick = onPrint,
+                            modifier = mod.minActionHeight(42.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur)
+                        ) {
+                            Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Cetak PDF")
+                        }
+                    },
+                    second = { mod ->
+                        Button(
+                            onClick = onDismiss,
+                            modifier = mod.minActionHeight(42.dp)
+                        ) { Text("Tutup") }
                     }
-                }
-                Button(onClick = onDismiss) { Text("Tutup") }
+                )
+            } else {
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.minActionHeight(42.dp)
+                ) { Text("Tutup") }
             }
         },
         title = {
@@ -608,11 +707,14 @@ fun DetailBaDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Detail Item Temuan", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("BA: $nomor   $toko", fontSize = 11.sp, color = Color.Gray)
+                    Text("BA: $nomor   $toko", fontSize = 11.sp, color = HubInkMuted)
                 }
-                IconButton(onClick = onDismiss) {
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(44.dp)
+                ) {
                     Icon(Icons.Default.Close, contentDescription = "Tutup")
                 }
             }
@@ -621,7 +723,7 @@ fun DetailBaDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp)
+                    .heightIn(max = if (spec.isShortHeight) 320.dp else 420.dp)
             ) {
                 if (isLoading) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -635,7 +737,7 @@ fun DetailBaDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFFE2E8F0))
+                            .background(HubSubtleBg)
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -657,12 +759,12 @@ fun DetailBaDialog(
                                 ) {
                                     Column(modifier = Modifier.weight(2f)) {
                                         Text(it.sku, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
-                                        Text(it.nama.ifBlank { "-" }, fontSize = 10.5.sp, color = Color.DarkGray)
+                                        Text(it.nama.ifBlank { "-" }, fontSize = 10.5.sp, color = HubInkMuted)
                                     }
                                     Text("${it.qty} pcs", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(0.7f))
                                     Text(it.alasan.ifBlank { "-" }, fontSize = 10.5.sp, modifier = Modifier.weight(1.3f))
                                 }
-                                Divider(modifier = Modifier.padding(top = 4.dp), color = Color(0xFFF1F5F9))
+                                Divider(modifier = Modifier.padding(top = 4.dp), color = HubCardBorder)
                             }
                         }
                     }
@@ -674,7 +776,7 @@ fun DetailBaDialog(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("Total Barang:", fontWeight = FontWeight.Bold)
-                        Text("${items.sumOf { it.qty }} pcs (${items.size} item)", fontWeight = FontWeight.Bold, color = GreenPrimaryRetur)
+                        Text("${items.sumOf { it.qty }} pcs (${items.size} item)", fontWeight = FontWeight.Bold, color = HubAccent)
                     }
                 }
             }
@@ -691,33 +793,48 @@ fun SignatureDialog(
 ) {
     var name by remember { mutableStateOf(initialName) }
     val points = remember { mutableStateListOf<Offset?>() }
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.hubAdaptiveDialogWidth(),
         confirmButton = {
             Button(
                 onClick = {
                     onSave(name)
                     onDismiss()
                 },
+                modifier = Modifier.minActionHeight(42.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur)
             ) {
                 Text("Simpan Tanda Tangan")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.minActionHeight(42.dp)
+            ) { Text("Batal") }
         },
         title = {
             Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         },
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Nama Lengkap Penandatangan") },
-                    modifier = Modifier.fillMaxWidth()
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager, moveNextOnEnter = false)
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(
@@ -725,8 +842,11 @@ fun SignatureDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Goreskan Tanda Tangan:", fontSize = 11.sp, color = Color.Gray)
-                    TextButton(onClick = { points.clear() }) {
+                    Text("Goreskan Tanda Tangan:", fontSize = 11.sp, color = HubInkMuted)
+                    TextButton(
+                        onClick = { points.clear() },
+                        modifier = Modifier.minActionHeight(40.dp)
+                    ) {
                         Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Bersihkan", fontSize = 11.sp, color = RedDangerRetur)
@@ -735,7 +855,7 @@ fun SignatureDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(140.dp)
+                        .height(if (spec.isShortHeight) 115.dp else 140.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .border(1.dp, Color.Gray, RoundedCornerShape(8.dp))
                         .background(Color.White)
@@ -767,7 +887,7 @@ fun SignatureDialog(
                     if (points.isEmpty()) {
                         Text(
                             "Tanda tangan di sini...",
-                            color = Color.LightGray,
+                            color = Color(0xFF64748B),
                             fontSize = 12.sp,
                             modifier = Modifier
                                 .align(Alignment.Center)

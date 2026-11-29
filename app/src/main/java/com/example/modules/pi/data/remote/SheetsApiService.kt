@@ -1,10 +1,12 @@
 package com.example.modules.pi.data.remote
 
 import android.util.Log
+import com.example.modules.pi.data.model.DefaultData
 import com.example.modules.pi.data.model.DetailResponse
 import com.example.modules.pi.data.model.HistoryResponse
 import com.example.modules.pi.data.model.MasterTokoResponse
 import com.example.modules.pi.data.model.PiPayload
+import com.example.modules.pi.data.model.StoreInfo
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +15,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 class SheetsApiService(
@@ -43,11 +47,59 @@ class SheetsApiService(
         val trimmed = body.trim()
         val firstParen = trimmed.indexOf('(')
         val lastParen = trimmed.lastIndexOf(')')
-        return if (firstParen != -1 && lastParen != -1 && lastParen > firstParen) {
+        return if (firstParen != -1 && lastParen != -1 && lastParen > firstParen && !trimmed.startsWith("{") && !trimmed.startsWith("[")) {
             trimmed.substring(firstParen + 1, lastParen).trim()
         } else {
             trimmed
         }
+    }
+
+    private fun parseMasterTokoFlexible(json: String): List<StoreInfo> {
+        val list = mutableListOf<StoreInfo>()
+        try {
+            val trimmed = json.trim()
+            val arr: JSONArray? = when {
+                trimmed.startsWith("[") -> JSONArray(trimmed)
+                trimmed.startsWith("{") -> {
+                    val root = JSONObject(trimmed)
+                    root.optJSONArray("stores")
+                        ?: root.optJSONArray("toko")
+                        ?: root.optJSONArray("data")
+                        ?: root.optJSONArray("items")
+                        ?: root.optJSONArray("records")
+                }
+                else -> null
+            }
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val item = arr.opt(i) ?: continue
+                    when (item) {
+                        is String -> {
+                            DefaultData.formatCompleteStoreInfo(item, null)?.let { list.add(it) }
+                        }
+                        is JSONObject -> {
+                            val rawName = listOf(
+                                "namaToko", "NamaToko", "nama_toko", "nama", "Nama",
+                                "toko", "Toko", "location", "Location", "cabang", "Cabang"
+                            ).firstNotNullOfOrNull { key ->
+                                item.optString(key, "").trim().takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+                            }.orEmpty()
+
+                            val rawCode = listOf(
+                                "kodeToko", "KodeToko", "kode_toko", "kode", "Kode", "idToko", "id"
+                            ).firstNotNullOfOrNull { key ->
+                                item.optString(key, "").trim().takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+                            }
+
+                            DefaultData.formatCompleteStoreInfo(rawName, rawCode)?.let { list.add(it) }
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Flexible masterToko parse warning: ${e.message}")
+        }
+        return list
     }
 
     suspend fun getMasterToko(baseUrl: String = DEFAULT_WEB_APP_URL): Result<MasterTokoResponse> = withContext(Dispatchers.IO) {
@@ -61,10 +113,23 @@ class SheetsApiService(
                 return@withContext Result.failure(Exception("HTTP ${response.code}: $rawBody"))
             }
             val json = extractJsonFromResponse(rawBody)
+
+            val flexibleStores = parseMasterTokoFlexible(json)
+            if (flexibleStores.isNotEmpty()) {
+                val normalized = DefaultData.mergeAndNormalizeStores(flexibleStores)
+                return@withContext Result.success(
+                    MasterTokoResponse(
+                        ok = true,
+                        stores = normalized
+                    )
+                )
+            }
+
             val adapter = moshi.adapter(MasterTokoResponse::class.java)
             val parsed = adapter.fromJson(json)
-                ?: return@withContext Result.failure(Exception("Gagal mengurai respons master toko: $rawBody"))
-            Result.success(parsed)
+                ?: return@withContext Result.failure(Exception("Gagal mengurai respons master toko"))
+            val normalized = DefaultData.mergeAndNormalizeStores(parsed.stores)
+            Result.success(parsed.copy(stores = normalized))
         } catch (e: Exception) {
             Log.e(TAG, "Error fetching master toko", e)
             Result.failure(e)

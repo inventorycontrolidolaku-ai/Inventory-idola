@@ -16,6 +16,12 @@ import com.example.modules.baretur.util.ExcelHelper
 import com.example.modules.baretur.util.ExcelRow
 import com.example.modules.baretur.util.FormatUtil
 import com.example.modules.baretur.util.PdfExporter
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
+import com.example.modules.baretur.data.paging.MasterItemPagingSource
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -113,6 +119,23 @@ class BaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun getLastEmail(): String = repository.getLastEmail()
+
+    /**
+     * Creates a Paging 3 Flow for MasterItems with optimal page size,
+     * cached in viewModelScope for smooth lazy composition without UI lag.
+     */
+    fun getPagingDataFlow(items: List<MasterItem>): Flow<PagingData<MasterItem>> {
+        return Pager(
+            config = PagingConfig(
+                pageSize = 30,
+                prefetchDistance = 10,
+                enablePlaceholders = false,
+                initialLoadSize = 30
+            )
+        ) {
+            MasterItemPagingSource(items)
+        }.flow.cachedIn(viewModelScope)
+    }
 
     private fun loadLocalData() {
         viewModelScope.launch {

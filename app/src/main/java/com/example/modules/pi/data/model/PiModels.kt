@@ -41,8 +41,8 @@ data class ChecklistItem(
     @Json(name = "uraian") val uraian: String = "",
     @Json(name = "dueDate") val dueDate: String = "",
     @Json(name = "target") val target: String = "100%",
-    @Json(name = "realisasi") val realisasi: String = "100%",
-    @Json(name = "keterangan") val keterangan: String = "Done",
+    @Json(name = "realisasi") val realisasi: String = "",
+    @Json(name = "keterangan") val keterangan: String = "",
     @Json(name = "kind") val kind: String = "task" // "section" or "task"
 )
 
@@ -61,8 +61,8 @@ data class ChecklistRowsPayload(
 
 @JsonClass(generateAdapter = true)
 data class ChecklistPercentagesPayload(
-    @Json(name = "sebelum") val sebelum: String = "95%",
-    @Json(name = "saat") val saat: String = "97%"
+    @Json(name = "sebelum") val sebelum: String = "0%",
+    @Json(name = "saat") val saat: String = "0%"
 )
 
 @JsonClass(generateAdapter = true)

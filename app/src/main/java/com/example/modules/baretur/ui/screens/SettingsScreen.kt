@@ -30,15 +30,12 @@ import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,19 +43,24 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.modules.baretur.data.remote.GasApiService
 import com.example.modules.baretur.ui.BaViewModel
-import com.example.modules.baretur.ui.components.GreenDarkRetur
 import com.example.modules.baretur.ui.components.GreenPrimaryRetur
 import com.example.modules.baretur.util.ExcelHelper
+import com.example.ui.theme.HubAccent
+import com.example.ui.theme.HubInkMuted
+import com.example.ui.theme.HubResponsivePair
+import com.example.ui.theme.HubStatusSuccess
+import com.example.ui.theme.HubStatusSuccessBg
+import com.example.ui.theme.HubSurfaceColor
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.minActionHeight
 
 @Composable
 fun SettingsScreen(
     viewModel: BaViewModel
 ) {
     val context = LocalContext.current
-    val currentUrl = viewModel.getGasUrl()
-    var urlInput by remember { mutableStateOf(currentUrl) }
+    val spec = LocalHubViewportSpec.current
     val isLoading by viewModel.isLoading.collectAsState()
     val scrollState = rememberScrollState()
 
@@ -66,18 +68,18 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(16.dp)
+            .padding(spec.screenPadding)
     ) {
         // --- Template Excel Card ---
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(1.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.TableChart, contentDescription = null, tint = GreenPrimaryRetur)
+                    Icon(Icons.Default.TableChart, contentDescription = null, tint = HubAccent)
                     Spacer(Modifier.width(8.dp))
                     Text("Template Excel Impor Retur", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }
@@ -85,109 +87,79 @@ fun SettingsScreen(
                 Text(
                     "Unduh atau bagikan template resmi file Excel (.xlsx / .csv) untuk pengisian data barang retur sebelum diimpor ke sistem:",
                     fontSize = 11.5.sp,
-                    color = Color.DarkGray
+                    color = HubInkMuted
                 )
                 Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = { ExcelHelper.shareTemplateFile(context, asXlsx = true) },
-                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Unduh .XLSX", fontSize = 12.sp)
+                HubResponsivePair(
+                    horizontalSpacing = 8.dp,
+                    verticalSpacing = 8.dp,
+                    first = { mod ->
+                        Button(
+                            onClick = { ExcelHelper.shareTemplateFile(context, asXlsx = true) },
+                            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur),
+                            modifier = mod.minActionHeight()
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Unduh .XLSX", fontSize = 12.sp)
+                        }
+                    },
+                    second = { mod ->
+                        OutlinedButton(
+                            onClick = { ExcelHelper.shareTemplateFile(context, asXlsx = false) },
+                            modifier = mod.minActionHeight()
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Unduh .CSV", fontSize = 12.sp)
+                        }
                     }
-                    OutlinedButton(
-                        onClick = { ExcelHelper.shareTemplateFile(context, asXlsx = false) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Unduh .CSV", fontSize = 12.sp)
-                    }
-                }
+                )
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(spec.sectionSpacing))
 
         // --- Spreadsheet Integration Card ---
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(1.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Link, contentDescription = null, tint = GreenPrimaryRetur)
+                    Icon(Icons.Default.Link, contentDescription = null, tint = HubAccent)
                     Spacer(Modifier.width(8.dp))
                     Text("Integrasi Google Spreadsheet", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "URL Web App Google Apps Script terhubung ke Spreadsheet database Berita Acara, Master Barang, dan Master Toko.",
+                    "Terhubung langsung ke Spreadsheet database Berita Acara Retur, Master Barang, dan Master Toko.",
                     fontSize = 11.5.sp,
-                    color = Color.DarkGray
+                    color = HubInkMuted
                 )
                 Spacer(Modifier.height(8.dp))
                 Surface(
-                    color = Color(0xFFD1E7DD),
+                    color = HubStatusSuccessBg,
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        "URL Web App resmi sudah tertanam langsung di aplikasi. Pengguna tidak perlu memasukkan URL secara manual. Fitur di bawah disediakan sebagai opsi lanjutan jika di masa mendatang Anda ingin mengganti ke URL Spreadsheet baru.",
-                        color = GreenDarkRetur,
+                        "Koneksi server sudah tertanam langsung dan aman di aplikasi.",
+                        color = HubStatusSuccess,
                         fontSize = 11.sp,
                         lineHeight = 15.sp,
                         modifier = Modifier.padding(10.dp)
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = urlInput,
-                    onValueChange = { urlInput = it },
-                    label = { Text("URL Google Apps Script (exec)") },
-                    placeholder = { Text("https://script.google.com/macros/s/.../exec") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = { viewModel.setGasUrl(urlInput) },
-                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Simpan URL", fontSize = 12.sp)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            urlInput = GasApiService.DEFAULT_URL
-                            viewModel.setGasUrl(GasApiService.DEFAULT_URL)
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Reset Default", fontSize = 12.sp)
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = { viewModel.refreshAllFromServer() },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
-                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minActionHeight(),
                     enabled = !isLoading
                 ) {
                     if (isLoading) {
@@ -203,25 +175,25 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(spec.sectionSpacing))
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(1.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Default.Info, contentDescription = null, tint = HubAccent)
                     Spacer(Modifier.width(8.dp))
                     Text("Tentang BA Retur Barang", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("PT. IDOLA CAHAYA SEMESTA (INVENTORY HUB)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = GreenDarkRetur)
-                Text("Divisi: Inventory Control & Logistics", fontSize = 11.5.sp, color = Color.DarkGray)
-                Text("Email Admin: inventorycontrolidolaku@gmail.com", fontSize = 11.5.sp, color = Color.DarkGray)
-                Text("Lokasi: Jati Bening, Pondok Gede, Bekasi 17412", fontSize = 11.5.sp, color = Color.DarkGray)
+                Text("PT. IDOLA CAHAYA SEMESTA (INVENTORY HUB)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = HubAccent)
+                Text("Divisi: Inventory Control & Logistics", fontSize = 11.5.sp, color = HubInkMuted)
+                Text("Email Admin: inventorycontrolidolaku@gmail.com", fontSize = 11.5.sp, color = HubInkMuted)
+                Text("Lokasi: Jati Bening, Pondok Gede, Bekasi 17412", fontSize = 11.5.sp, color = HubInkMuted)
                 Divider(modifier = Modifier.padding(vertical = 10.dp))
                 Text("Fitur BA Retur:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Spacer(Modifier.height(4.dp))
@@ -235,7 +207,7 @@ fun SettingsScreen(
                     "- Kirim rekap Berita Acara ke Email via Google Apps Script",
                     "- Ekspor & cetak dokumen resmi PDF A4 standar perusahaan"
                 ).forEach {
-                    Text(it, fontSize = 11.sp, color = Color.DarkGray, modifier = Modifier.padding(vertical = 1.dp))
+                    Text(it, fontSize = 11.sp, color = HubInkMuted, modifier = Modifier.padding(vertical = 1.dp))
                 }
             }
         }

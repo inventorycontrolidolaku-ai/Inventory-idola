@@ -25,39 +25,44 @@ import com.example.modules.pi.util.PdfReportData
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 data class PiUiState(
     val idPi: String = DateUtils.generatePiId(),
     val isEditMode: Boolean = false,
-    val namaToko: String = "BOS114 UJUNG ASPAL",
-    val tglPi: String = "2025-10-16",
-    val perStart: String = "2025-04-21",
-    val perEnd: String = "2025-10-15",
-    val groupPi: String = "IHSAN",
-    val sistem: String = "531.518.154",
-    val fisik: String = "532.061.500",
-    val omset: String = "1.483.950.200",
-    val btk: String = "5.193.826",
-    val selisih: String = "543.346",
+    val namaToko: String = "",
+    val tglPi: String = DateUtils.getCurrentIsoDate(),
+    val perStart: String = DateUtils.getCurrentIsoDate(),
+    val perEnd: String = DateUtils.getCurrentIsoDate(),
+    val groupPi: String = "",
+    val sistem: String = "",
+    val fisik: String = "",
+    val omset: String = "",
+    val btk: String = "0",
+    val selisih: String = "0",
     val totalPbhReward: String = "0",
-    val pctSebelum: String = "95%",
-    val pctSaat: String = "97%",
+    val pctSebelum: String = "0%",
+    val pctSaat: String = "0%",
     val checklistSebelum: List<ChecklistItem> = DefaultData.createDefaultChecklistSebelum(),
     val checklistSaat: List<ChecklistItem> = DefaultData.createDefaultChecklistSaat(),
-    val catatan: String = DefaultData.DEFAULT_CATATAN,
-    val repNamaToko: String = "BOS114 UJUNG ASPAL",
-    val repStokSystem: String = "627.573.002",
-    val repStokDisplay: String = "581.054.002",
-    val repStokBuffer: String = "46.519.000",
-    val repPersenBuffer: String = "7,41%",
+    val catatan: String = "",
+    val repNamaToko: String = "",
+    val repStokSystem: String = "",
+    val repStokDisplay: String = "",
+    val repStokBuffer: String = "",
+    val repPersenBuffer: String = "0%",
     val imgBuffer1Base64: String = "",
     val imgBuffer2Base64: String = "",
     val imgDisplay1Base64: String = "",
@@ -88,12 +93,14 @@ class PiViewModel(application: Application) : AndroidViewModel(application) {
 
     private val moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
     private val checklistListType = Types.newParameterizedType(List::class.java, ChecklistItem::class.java)
+    private val syncMutex = Mutex()
 
     init {
         loadCustomTemplates()
         recalculateFormValues()
         observeLocalData()
         loadStores(showAlert = false)
+        observeNetworkAndAutoSync()
     }
 
     private fun loadCustomTemplates() {
@@ -101,11 +108,13 @@ class PiViewModel(application: Application) : AndroidViewModel(application) {
             val tSebelum = repository.getTemplateChecklist("sebelum")
             val tSaat = repository.getTemplateChecklist("saat")
             _uiState.update { state ->
+                val initSebelum = if (!state.isEditMode) tSebelum.map { it.copy(realisasi = "", keterangan = "") } else state.checklistSebelum
+                val initSaat = if (!state.isEditMode) tSaat.map { it.copy(realisasi = "", keterangan = "") } else state.checklistSaat
                 state.copy(
                     templateSebelum = tSebelum,
                     templateSaat = tSaat,
-                    checklistSebelum = if (!state.isEditMode) tSebelum else state.checklistSebelum,
-                    checklistSaat = if (!state.isEditMode) tSaat else state.checklistSaat
+                    checklistSebelum = initSebelum,
+                    checklistSaat = initSaat
                 )
             }
             recalculateChecklistPercentages()
@@ -115,9 +124,21 @@ class PiViewModel(application: Application) : AndroidViewModel(application) {
     private fun observeLocalData() {
         viewModelScope.launch {
             repository.getAllStores().collect { storeEntities ->
-                if (storeEntities.isNotEmpty()) {
-                    val converted = storeEntities.map { StoreInfo(it.namaToko, it.kodeToko) }
-                    _uiState.update { it.copy(stores = converted) }
+                val converted = storeEntities.map { StoreInfo(it.namaToko, it.kodeToko) }
+                val jadwalCached = runCatching {
+                    com.example.modules.jadwalpi.data.remote.JadwalPiRepository(getApplication())
+                        .getCachedDataset()
+                        ?.stores
+                        .orEmpty()
+                        .map { StoreInfo(it.nama, it.kode) }
+                }.getOrDefault(emptyList())
+                val merged = DefaultData.mergeAndNormalizeStores(
+                    converted,
+                    jadwalCached,
+                    DefaultData.DEFAULT_STORES
+                )
+                if (merged.isNotEmpty()) {
+                    _uiState.update { it.copy(stores = merged) }
                 }
             }
         }
@@ -149,26 +170,26 @@ class PiViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onSistemChanged(input: String) {
-        val cleaned = CurrencyFormatter.cleanDigits(input)
-        _uiState.update { it.copy(sistem = cleaned) }
+        val digits = input.filter { it.isDigit() }
+        _uiState.update { it.copy(sistem = digits) }
         recalculateFormValues()
     }
 
     fun onFisikChanged(input: String) {
-        val cleaned = CurrencyFormatter.cleanDigits(input)
-        _uiState.update { it.copy(fisik = cleaned) }
+        val digits = input.filter { it.isDigit() }
+        _uiState.update { it.copy(fisik = digits) }
         recalculateFormValues()
     }
 
     fun onOmsetChanged(input: String) {
-        val cleaned = CurrencyFormatter.cleanDigits(input)
-        _uiState.update { it.copy(omset = cleaned) }
+        val digits = input.filter { it.isDigit() }
+        _uiState.update { it.copy(omset = digits) }
         recalculateFormValues()
     }
 
     fun onTotalPbhRewardChanged(input: String) {
-        val cleaned = CurrencyFormatter.cleanDigits(input)
-        _uiState.update { it.copy(totalPbhReward = cleaned) }
+        val digits = input.filter { it.isDigit() }
+        _uiState.update { it.copy(totalPbhReward = digits) }
     }
 
     fun onCatatanChanged(text: String) {
@@ -176,15 +197,18 @@ class PiViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onRepStokSystemChanged(text: String) {
-        _uiState.update { it.copy(repStokSystem = CurrencyFormatter.cleanDigits(text)) }
+        val digits = text.filter { it.isDigit() }
+        _uiState.update { it.copy(repStokSystem = digits) }
     }
 
     fun onRepStokDisplayChanged(text: String) {
-        _uiState.update { it.copy(repStokDisplay = CurrencyFormatter.cleanDigits(text)) }
+        val digits = text.filter { it.isDigit() }
+        _uiState.update { it.copy(repStokDisplay = digits) }
     }
 
     fun onRepStokBufferChanged(text: String) {
-        _uiState.update { it.copy(repStokBuffer = CurrencyFormatter.cleanDigits(text)) }
+        val digits = text.filter { it.isDigit() }
+        _uiState.update { it.copy(repStokBuffer = digits) }
     }
 
     fun onRepPersenBufferChanged(text: String) {
@@ -355,14 +379,77 @@ class PiViewModel(application: Application) : AndroidViewModel(application) {
             state.copy(
                 idPi = newId,
                 isEditMode = false,
-                checklistSebelum = state.templateSebelum,
-                checklistSaat = state.templateSaat,
-                catatan = DefaultData.DEFAULT_CATATAN,
+                namaToko = "",
+                tglPi = DateUtils.getCurrentIsoDate(),
+                perStart = DateUtils.getCurrentIsoDate(),
+                perEnd = DateUtils.getCurrentIsoDate(),
+                groupPi = "",
+                sistem = "",
+                fisik = "",
+                omset = "",
+                btk = "0",
+                selisih = "0",
+                totalPbhReward = "0",
+                pctSebelum = "0%",
+                pctSaat = "0%",
+                checklistSebelum = state.templateSebelum.map { it.copy(realisasi = "", keterangan = "") },
+                checklistSaat = state.templateSaat.map { it.copy(realisasi = "", keterangan = "") },
+                catatan = "",
+                repNamaToko = "",
+                repStokSystem = "",
+                repStokDisplay = "",
+                repStokBuffer = "",
+                repPersenBuffer = "0%",
                 imgBuffer1Base64 = "",
                 imgBuffer2Base64 = "",
                 imgDisplay1Base64 = "",
                 imgDisplay2Base64 = "",
                 statusMessage = "Mode Berita Acara Baru diaktifkan (ID: $newId)"
+            )
+        }
+        recalculateFormValues()
+        recalculateChecklistPercentages()
+    }
+
+    fun prefillFromSchedule(namaToko: String, tglPiIso: String, groupPi: String) {
+        val newId = DateUtils.generatePiId()
+        val cleanDate = tglPiIso.take(10).ifBlank { DateUtils.getCurrentIsoDate() }
+        val trimmedStore = namaToko.trim()
+        _uiState.update { state ->
+            val matchedStore = state.stores.find {
+                it.namaToko.equals(trimmedStore, ignoreCase = true) ||
+                    (!it.kodeToko.isNullOrBlank() && trimmedStore.contains(it.kodeToko, ignoreCase = true))
+            }?.namaToko ?: trimmedStore
+
+            state.copy(
+                idPi = newId,
+                isEditMode = false,
+                namaToko = matchedStore,
+                tglPi = cleanDate,
+                perStart = cleanDate,
+                perEnd = cleanDate,
+                groupPi = groupPi.trim(),
+                sistem = "",
+                fisik = "",
+                omset = "",
+                btk = "0",
+                selisih = "0",
+                totalPbhReward = "0",
+                pctSebelum = "0%",
+                pctSaat = "0%",
+                checklistSebelum = state.templateSebelum.map { it.copy(realisasi = "", keterangan = "") },
+                checklistSaat = state.templateSaat.map { it.copy(realisasi = "", keterangan = "") },
+                catatan = "",
+                repNamaToko = matchedStore,
+                repStokSystem = "",
+                repStokDisplay = "",
+                repStokBuffer = "",
+                repPersenBuffer = "0%",
+                imgBuffer1Base64 = "",
+                imgBuffer2Base64 = "",
+                imgDisplay1Base64 = "",
+                imgDisplay2Base64 = "",
+                statusMessage = "Form disiapkan dari Jadwal PI: $matchedStore"
             )
         }
         recalculateFormValues()
@@ -425,6 +512,18 @@ class PiViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun deleteDocument(idPi: String) {
+        viewModelScope.launch {
+            repository.deleteLocalDocument(idPi)
+            _uiState.update { state ->
+                state.copy(
+                    remoteHistory = state.remoteHistory.filter { it.idPi != idPi }
+                )
+            }
+            _eventFlow.emit("Dokumen $idPi berhasil dihapus.")
+        }
+    }
+
     fun loadDetailForEdit(idPi: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true) }
@@ -469,17 +568,17 @@ class PiViewModel(application: Application) : AndroidViewModel(application) {
                 perStart = f["perStart"] ?: state.perStart,
                 perEnd = f["perEnd"] ?: state.perEnd,
                 groupPi = f["groupPi"] ?: state.groupPi,
-                sistem = f["sistem"] ?: state.sistem,
-                fisik = f["fisik"] ?: state.fisik,
-                omset = f["omset"] ?: state.omset,
+                sistem = (f["sistem"] ?: state.sistem).filter { it.isDigit() },
+                fisik = (f["fisik"] ?: state.fisik).filter { it.isDigit() },
+                omset = (f["omset"] ?: state.omset).filter { it.isDigit() },
                 btk = f["btk"] ?: state.btk,
                 selisih = payload.selisih.ifBlank { f["selisih"] ?: state.selisih },
                 totalPbhReward = f["totalPbhReward"] ?: f["adjustment"] ?: state.totalPbhReward,
                 catatan = payload.catatan.ifBlank { f["catatan"] ?: state.catatan },
                 repNamaToko = f["repNamaToko"] ?: state.repNamaToko,
-                repStokSystem = f["repStokSystem"] ?: state.repStokSystem,
-                repStokDisplay = f["repStokDisplay"] ?: state.repStokDisplay,
-                repStokBuffer = f["repStokBuffer"] ?: state.repStokBuffer,
+                repStokSystem = (f["repStokSystem"] ?: state.repStokSystem).filter { it.isDigit() },
+                repStokDisplay = (f["repStokDisplay"] ?: state.repStokDisplay).filter { it.isDigit() },
+                repStokBuffer = (f["repStokBuffer"] ?: state.repStokBuffer).filter { it.isDigit() },
                 repPersenBuffer = f["repPersenBuffer"] ?: state.repPersenBuffer,
                 checklistSebelum = sebelum,
                 checklistSaat = saat,
@@ -514,9 +613,9 @@ class PiViewModel(application: Application) : AndroidViewModel(application) {
                 perStart = doc.perStart,
                 perEnd = doc.perEnd,
                 groupPi = doc.groupPi,
-                sistem = CurrencyFormatter.formatRupiah(doc.stokSistem),
-                fisik = CurrencyFormatter.formatRupiah(doc.stokFisik),
-                omset = CurrencyFormatter.formatRupiah(doc.omset),
+                sistem = if (doc.stokSistem != 0L) Math.abs(doc.stokSistem).toString() else "",
+                fisik = if (doc.stokFisik != 0L) Math.abs(doc.stokFisik).toString() else "",
+                omset = if (doc.omset != 0L) Math.abs(doc.omset).toString() else "",
                 btk = CurrencyFormatter.formatRupiah(doc.btk),
                 selisih = CurrencyFormatter.formatRupiah(doc.selisih),
                 totalPbhReward = CurrencyFormatter.formatRupiah(doc.adjustment),
@@ -524,9 +623,9 @@ class PiViewModel(application: Application) : AndroidViewModel(application) {
                 pctSaat = doc.pctSaat,
                 catatan = doc.catatan,
                 repNamaToko = doc.repNamaToko,
-                repStokSystem = doc.repStokSystem,
-                repStokDisplay = doc.repStokDisplay,
-                repStokBuffer = doc.repStokBuffer,
+                repStokSystem = doc.repStokSystem.filter { it.isDigit() },
+                repStokDisplay = doc.repStokDisplay.filter { it.isDigit() },
+                repStokBuffer = doc.repStokBuffer.filter { it.isDigit() },
                 repPersenBuffer = doc.repPersenBuffer,
                 checklistSebelum = sebelum,
                 checklistSaat = saat,
@@ -571,9 +670,9 @@ class PiViewModel(application: Application) : AndroidViewModel(application) {
             title = "I. HASIL PI GLOBAL",
             rows = listOf(
                 listOf("NO", "URAIAN", "TOTAL (Rp)"),
-                listOf("1", "Realisasi Stok System toko", s.sistem),
-                listOf("2", "Realisasi Stok Fisik ( Hasil PI)", s.fisik),
-                listOf("3", "Omset periode", s.omset),
+                listOf("1", "Realisasi Stok System toko", CurrencyFormatter.formatRupiah(CurrencyFormatter.parseRupiah(s.sistem))),
+                listOf("2", "Realisasi Stok Fisik ( Hasil PI)", CurrencyFormatter.formatRupiah(CurrencyFormatter.parseRupiah(s.fisik))),
+                listOf("3", "Omset periode", CurrencyFormatter.formatRupiah(CurrencyFormatter.parseRupiah(s.omset))),
                 listOf("4", "BTK 0.35%", s.btk),
                 listOf("5", "Selisih stok sistem vs hasil PI (+/-)", s.selisih),
                 listOf("6", "Total PBH/Reward", s.totalPbhReward)
@@ -601,9 +700,9 @@ class PiViewModel(application: Application) : AndroidViewModel(application) {
             title = "LAPORAN STOK TOKO",
             rows = listOf(
                 listOf("NAMA TOKO", s.repNamaToko),
-                listOf("STOK SYSTEM", s.repStokSystem),
-                listOf("STOK TERDISPLAY", s.repStokDisplay),
-                listOf("STOK BUFFER", s.repStokBuffer),
+                listOf("STOK SYSTEM", if (s.repStokSystem.isBlank()) "0" else CurrencyFormatter.formatRupiah(CurrencyFormatter.parseRupiah(s.repStokSystem))),
+                listOf("STOK TERDISPLAY", if (s.repStokDisplay.isBlank()) "0" else CurrencyFormatter.formatRupiah(CurrencyFormatter.parseRupiah(s.repStokDisplay))),
+                listOf("STOK BUFFER", if (s.repStokBuffer.isBlank()) "0" else CurrencyFormatter.formatRupiah(CurrencyFormatter.parseRupiah(s.repStokBuffer))),
                 listOf("% BUFFER", s.repPersenBuffer)
             )
         )
@@ -635,6 +734,153 @@ class PiViewModel(application: Application) : AndroidViewModel(application) {
             laporanStok = stokTable,
             catatan = s.catatan
         )
+    }
+
+    private fun buildPayloadFromEntity(doc: PiEntity): PiPayload {
+        val adapter = moshi.adapter<List<ChecklistItem>>(checklistListType)
+        val sebelum = try {
+            adapter.fromJson(doc.checklistSebelumJson) ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val saat = try {
+            adapter.fromJson(doc.checklistSaatJson) ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+        val fields = mapOf(
+            "idPi" to doc.idPi,
+            "namaToko" to doc.namaToko,
+            "tglPiInput" to doc.tglPi,
+            "tglPiDisplay" to doc.tglPiDisplay,
+            "periodeDisplay" to doc.periodeDisplay,
+            "groupPi" to doc.groupPi,
+            "sistem" to CurrencyFormatter.formatRupiah(doc.stokSistem),
+            "fisik" to CurrencyFormatter.formatRupiah(doc.stokFisik),
+            "omset" to CurrencyFormatter.formatRupiah(doc.omset),
+            "btk" to CurrencyFormatter.formatRupiah(doc.btk),
+            "selisih" to CurrencyFormatter.formatRupiah(doc.selisih),
+            "adjustment" to CurrencyFormatter.formatRupiah(doc.adjustment),
+            "totalPbhReward" to CurrencyFormatter.formatRupiah(doc.adjustment),
+            "catatan" to doc.catatan,
+            "repNamaToko" to doc.repNamaToko,
+            "repStokSystem" to doc.repStokSystem,
+            "repStokDisplay" to doc.repStokDisplay,
+            "repStokBuffer" to doc.repStokBuffer,
+            "repPersenBuffer" to doc.repPersenBuffer
+        )
+
+        val globalTable = TableData(
+            index = 2,
+            title = "I. HASIL PI GLOBAL",
+            rows = listOf(
+                listOf("NO", "URAIAN", "TOTAL (Rp)"),
+                listOf("1", "Realisasi Stok System toko", CurrencyFormatter.formatRupiah(doc.stokSistem)),
+                listOf("2", "Realisasi Stok Fisik ( Hasil PI)", CurrencyFormatter.formatRupiah(doc.stokFisik)),
+                listOf("3", "Omset periode", CurrencyFormatter.formatRupiah(doc.omset)),
+                listOf("4", "BTK 0.35%", CurrencyFormatter.formatRupiah(doc.btk)),
+                listOf("5", "Selisih stok sistem vs hasil PI (+/-)", CurrencyFormatter.formatRupiah(doc.selisih)),
+                listOf("6", "Total PBH/Reward", CurrencyFormatter.formatRupiah(doc.adjustment))
+            )
+        )
+
+        val sebelumTable = TableData(
+            index = 3,
+            title = "II. CEKLIST KEGIATAN SEBELUM PI DILAKSANAKAN",
+            rows = sebelum.map {
+                listOf(it.no, it.uraian, it.dueDate, it.target, it.realisasi, it.keterangan)
+            }
+        )
+
+        val saatTable = TableData(
+            index = 4,
+            title = "III. CEKLIST KEGIATAN PADA SAAT PI BERLANGSUNG",
+            rows = saat.map {
+                listOf(it.no, it.uraian, it.dueDate, it.target, it.realisasi, it.keterangan)
+            }
+        )
+
+        val stokTable = TableData(
+            index = 5,
+            title = "LAPORAN STOK TOKO",
+            rows = listOf(
+                listOf("NAMA TOKO", doc.repNamaToko),
+                listOf("STOK SYSTEM", CurrencyFormatter.formatRupiah(CurrencyFormatter.parseRupiah(doc.repStokSystem))),
+                listOf("STOK TERDISPLAY", CurrencyFormatter.formatRupiah(CurrencyFormatter.parseRupiah(doc.repStokDisplay))),
+                listOf("STOK BUFFER", CurrencyFormatter.formatRupiah(CurrencyFormatter.parseRupiah(doc.repStokBuffer))),
+                listOf("% BUFFER", doc.repPersenBuffer)
+            )
+        )
+
+        return PiPayload(
+            idPi = doc.idPi,
+            judul = "BERITA ACARA PHYSICAL INVENTORY (PI)",
+            waktuClient = DateUtils.getCurrentIsoDateTime(),
+            namaToko = doc.namaToko,
+            tglPiDisplay = doc.tglPiDisplay,
+            periodeDisplay = doc.periodeDisplay,
+            selisih = CurrencyFormatter.formatRupiah(doc.selisih),
+            fields = fields,
+            extraControls = listOf(
+                ExtraControl(key = "CATATAN_PI", label = "Catatan PI", value = doc.catatan)
+            ),
+            tables = listOf(globalTable, sebelumTable, saatTable, stokTable),
+            checklistRows = ChecklistRowsPayload(sebelum = sebelum, saat = saat),
+            checklistPercentages = ChecklistPercentagesPayload(sebelum = doc.pctSebelum, saat = doc.pctSaat),
+            photos = PhotosPayload(
+                stokBuffer1 = doc.buffer1Base64,
+                stokBuffer2 = doc.buffer2Base64,
+                stokDisplay1 = doc.display1Base64,
+                stokDisplay2 = doc.display2Base64
+            ),
+            tabelGlobal = globalTable,
+            checklistSebelum = sebelumTable,
+            checklistSaat = saatTable,
+            laporanStok = stokTable,
+            catatan = doc.catatan
+        )
+    }
+
+    private fun observeNetworkAndAutoSync() {
+        viewModelScope.launch {
+            repository.observeNetworkAvailability()
+                .distinctUntilChanged()
+                .collect { isOnline ->
+                    if (isOnline) {
+                        syncPendingDocuments(silent = true)
+                    }
+                }
+        }
+    }
+
+    fun syncPendingDocuments(silent: Boolean = false) {
+        viewModelScope.launch {
+            syncMutex.withLock {
+                if (!repository.isNetworkAvailable()) {
+                    if (!silent) _eventFlow.emit("Tidak ada koneksi internet. Sinkronisasi akan berjalan otomatis saat online.")
+                    return@withLock
+                }
+                val unsynced = repository.getUnsyncedDocuments()
+                if (unsynced.isEmpty()) {
+                    if (!silent) _eventFlow.emit("Semua dokumen lokal sudah tersinkronisasi.")
+                    return@withLock
+                }
+                var countSuccess = 0
+                for (doc in unsynced) {
+                    val payload = buildPayloadFromEntity(doc)
+                    val res = repository.submitToSheets(payload)
+                    if (res.isSuccess) {
+                        repository.markAsSynced(doc.idPi)
+                        countSuccess++
+                    }
+                }
+                if (countSuccess > 0) {
+                    _eventFlow.emit("Sinkronisasi otomatis berhasil: $countSuccess dokumen tersinkron ke Google Sheets!")
+                    loadHistory()
+                }
+            }
+        }
     }
 
     suspend fun saveToLocal(isSynced: Boolean = false) {
@@ -676,64 +922,136 @@ class PiViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun submitToGoogleSheets(onComplete: ((Boolean) -> Unit)? = null) {
+        if (_uiState.value.isSubmitting) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true) }
-            val payload = buildCurrentPayload()
-            saveToLocal(isSynced = false)
-            val result = repository.submitToSheets(payload)
-            _uiState.update { it.copy(isSubmitting = false) }
-            if (result.isSuccess) {
-                saveToLocal(isSynced = true)
-                _uiState.update { it.copy(isEditMode = true) }
-                _eventFlow.emit("Berhasil disimpan ke Google Sheets! ID: ${payload.idPi}")
-                onComplete?.invoke(true)
-            } else {
-                val err = result.exceptionOrNull()?.message ?: "Gagal terhubung"
-                _eventFlow.emit("Gagal menyimpan ke Google Sheets ($err). Data tersimpan di draft lokal.")
-                onComplete?.invoke(false)
+            syncMutex.withLock {
+                _uiState.update { it.copy(isSubmitting = true) }
+                val payload = buildCurrentPayload()
+                // 1. Simpan ke lokal terlebih dahulu
+                saveToLocal(isSynced = false)
+
+                // 2. Jika offline, beri tahu pengguna bahwa data tersimpan di lokal dan akan otomatis sinkron saat online
+                if (!repository.isNetworkAvailable()) {
+                    _uiState.update { it.copy(isSubmitting = false) }
+                    _eventFlow.emit("Tersimpan di lokal (Offline). Data akan otomatis disinkronkan saat terhubung kembali ke jaringan.")
+                    onComplete?.invoke(true)
+                    return@withLock
+                }
+
+                // 3. Jika online, langsung upload ke Sheets
+                val result = repository.submitToSheets(payload)
+                _uiState.update { it.copy(isSubmitting = false) }
+                if (result.isSuccess) {
+                    saveToLocal(isSynced = true)
+                    _uiState.update { it.copy(isEditMode = true) }
+                    _eventFlow.emit("Berhasil disimpan dan tersinkronisasi ke Google Sheets! ID: ${payload.idPi}")
+                    onComplete?.invoke(true)
+                } else {
+                    val err = result.exceptionOrNull()?.message ?: "Gagal terhubung"
+                    _eventFlow.emit("Tersimpan di draft lokal! Belum tersinkron ke Sheets ($err). Akan dicoba kembali otomatis saat jaringan stabil.")
+                    onComplete?.invoke(true)
+                }
             }
         }
     }
 
     fun generateAndSharePdf(context: Context) {
+        if (_uiState.value.isSubmitting) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true) }
+            syncMutex.withLock {
+                _uiState.update { it.copy(isSubmitting = true) }
+                try {
+                    val s = _uiState.value
+                    val payload = buildCurrentPayload()
+                    saveToLocal(isSynced = false)
+                    val remoteResult = repository.submitToSheets(payload)
+                    if (remoteResult.isSuccess) {
+                        saveToLocal(isSynced = true)
+                        _uiState.update { it.copy(isEditMode = true) }
+                        _eventFlow.emit("Berhasil disimpan ke Google Sheets! Menyiapkan pratinjau...")
+                    } else {
+                        val err = remoteResult.exceptionOrNull()?.message ?: "Gagal terhubung"
+                        _eventFlow.emit("Sheets ($err). Draft tersimpan lokal. Menyiapkan pratinjau...")
+                    }
+
+                    val data = PdfReportData(
+                        idPi = s.idPi,
+                        namaToko = s.namaToko,
+                        tglPiDisplay = DateUtils.formatTanggalIndo(s.tglPi),
+                        periodeDisplay = DateUtils.formatPeriodeIndo(s.perStart, s.perEnd),
+                        groupPi = s.groupPi,
+                        sistem = s.sistem,
+                        fisik = s.fisik,
+                        omset = s.omset,
+                        btk = s.btk,
+                        selisih = s.selisih,
+                        totalPbhReward = s.totalPbhReward,
+                        pctSebelum = s.pctSebelum,
+                        pctSaat = s.pctSaat,
+                        checklistSebelum = s.checklistSebelum,
+                        checklistSaat = s.checklistSaat,
+                        catatan = s.catatan,
+                        kotaTanggal = DateUtils.getCityDateFormatted(dateStr = s.tglPi)
+                    )
+
+                    val file = withContext(Dispatchers.IO) { PdfGenerator.generatePdf(context, data) }
+                    val bitmap = withContext(Dispatchers.IO) { PdfGenerator.renderPdfPreview(file) }
+                    _uiState.update {
+                        it.copy(
+                            pdfPreviewFile = file,
+                            pdfPreviewBitmap = bitmap,
+                            showPdfPreview = true
+                        )
+                    }
+                } catch (e: Exception) {
+                    _eventFlow.emit("Gagal membuat PDF: ${e.message}")
+                } finally {
+                    _uiState.update { it.copy(isSubmitting = false) }
+                }
+            }
+        }
+    }
+
+    fun printDocumentFromHistory(
+        context: Context,
+        idPi: String,
+        preferLocal: Boolean = false
+    ) {
+        if (_uiState.value.isSubmitting) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isSubmitting = true,
+                    pdfPreviewFile = null,
+                    pdfPreviewBitmap = null,
+                    showPdfPreview = true
+                )
+            }
             try {
-                val s = _uiState.value
-                val payload = buildCurrentPayload()
-                saveToLocal(isSynced = false)
-                val remoteResult = repository.submitToSheets(payload)
-                if (remoteResult.isSuccess) {
-                    saveToLocal(isSynced = true)
-                    _uiState.update { it.copy(isEditMode = true) }
-                    _eventFlow.emit("Berhasil disimpan ke Google Sheets! Menyiapkan pratinjau...")
+                val reportData: PdfReportData? = if (preferLocal) {
+                    val localDoc = repository.getLocalDocument(idPi)
+                    if (localDoc != null) {
+                        buildPdfReportDataFromEntity(localDoc)
+                    } else {
+                        repository.fetchDetailFromSheets(idPi).getOrNull()?.let { buildPdfReportDataFromPayload(it) }
+                    }
                 } else {
-                    val err = remoteResult.exceptionOrNull()?.message ?: "Gagal terhubung"
-                    _eventFlow.emit("Sheets ($err). Draft tersimpan lokal. Menyiapkan pratinjau...")
+                    val remoteData = repository.fetchDetailFromSheets(idPi).getOrNull()
+                    if (remoteData != null) {
+                        buildPdfReportDataFromPayload(remoteData)
+                    } else {
+                        repository.getLocalDocument(idPi)?.let { buildPdfReportDataFromEntity(it) }
+                    }
                 }
 
-                val data = PdfReportData(
-                    idPi = s.idPi,
-                    namaToko = s.namaToko,
-                    tglPiDisplay = DateUtils.formatTanggalIndo(s.tglPi),
-                    periodeDisplay = DateUtils.formatPeriodeIndo(s.perStart, s.perEnd),
-                    groupPi = s.groupPi,
-                    sistem = s.sistem,
-                    fisik = s.fisik,
-                    omset = s.omset,
-                    btk = s.btk,
-                    selisih = s.selisih,
-                    totalPbhReward = s.totalPbhReward,
-                    pctSebelum = s.pctSebelum,
-                    pctSaat = s.pctSaat,
-                    checklistSebelum = s.checklistSebelum,
-                    checklistSaat = s.checklistSaat,
-                    catatan = s.catatan,
-                    kotaTanggal = DateUtils.getCityDateFormatted(dateStr = s.tglPi)
-                )
+                if (reportData == null) {
+                    _uiState.update { it.copy(showPdfPreview = false) }
+                    _eventFlow.emit("Data dokumen $idPi tidak ditemukan untuk dicetak.")
+                    return@launch
+                }
 
-                val file = PdfGenerator.generatePdf(context, data)
-                val bitmap = PdfGenerator.renderPdfPreview(file)
+                val file = withContext(Dispatchers.IO) { PdfGenerator.generatePdf(context, reportData) }
+                val bitmap = withContext(Dispatchers.IO) { PdfGenerator.renderPdfPreview(file) }
                 _uiState.update {
                     it.copy(
                         pdfPreviewFile = file,
@@ -742,11 +1060,94 @@ class PiViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             } catch (e: Exception) {
-                _eventFlow.emit("Gagal membuat PDF: ${e.message}")
+                _uiState.update { it.copy(showPdfPreview = false) }
+                _eventFlow.emit("Gagal menyiapkan PDF: ${e.message}")
             } finally {
                 _uiState.update { it.copy(isSubmitting = false) }
             }
         }
+    }
+
+    private fun buildPdfReportDataFromPayload(payload: PiPayload): PdfReportData {
+        val f = payload.fields
+        val sebelum = payload.checklistRows.sebelum.ifEmpty { DefaultData.createDefaultChecklistSebelum() }
+        val saat = payload.checklistRows.saat.ifEmpty { DefaultData.createDefaultChecklistSaat() }
+        val sistemRaw = (f["sistem"] ?: "").filter { it.isDigit() }
+        val fisikRaw = (f["fisik"] ?: "").filter { it.isDigit() }
+        val omsetRaw = (f["omset"] ?: "").filter { it.isDigit() }
+        val sistemVal = CurrencyFormatter.parseRupiah(sistemRaw)
+        val fisikVal = CurrencyFormatter.parseRupiah(fisikRaw)
+        val omsetVal = CurrencyFormatter.parseRupiah(omsetRaw)
+        val selisihVal = fisikVal - sistemVal
+        val btkVal = (omsetVal * 0.0035).toLong()
+        val totalPbhVal = if (selisihVal > 0) 0L else (btkVal + selisihVal)
+
+        val tglInput = f["tglPiInput"].orEmpty()
+        val tglDisplay = payload.tglPiDisplay.ifBlank { f["tglPiDisplay"].orEmpty() }
+            .ifBlank { if (tglInput.isNotBlank()) DateUtils.formatTanggalIndo(tglInput) else "-" }
+        val perDisplay = payload.periodeDisplay.ifBlank { f["periodeDisplay"].orEmpty() }
+            .ifBlank { DateUtils.formatPeriodeIndo(f["perStart"].orEmpty(), f["perEnd"].orEmpty()) }
+        val kotaTanggal = if (tglInput.isNotBlank()) {
+            DateUtils.getCityDateFormatted(dateStr = tglInput)
+        } else {
+            DateUtils.getCityDateFormatted()
+        }
+
+        return PdfReportData(
+            idPi = payload.idPi,
+            namaToko = f["namaToko"]?.ifBlank { payload.namaToko } ?: payload.namaToko,
+            tglPiDisplay = tglDisplay,
+            periodeDisplay = perDisplay,
+            groupPi = f["groupPi"].orEmpty(),
+            sistem = sistemRaw,
+            fisik = fisikRaw,
+            omset = omsetRaw,
+            btk = f["btk"].orEmpty().ifBlank { CurrencyFormatter.formatRupiah(btkVal) },
+            selisih = payload.selisih.ifBlank { f["selisih"].orEmpty() }.ifBlank { CurrencyFormatter.formatRupiah(selisihVal) },
+            totalPbhReward = (f["totalPbhReward"] ?: f["adjustment"]).orEmpty().ifBlank { CurrencyFormatter.formatRupiah(totalPbhVal) },
+            pctSebelum = payload.checklistPercentages.sebelum.ifBlank { DefaultData.calculatePercentageFromItems(sebelum) },
+            pctSaat = payload.checklistPercentages.saat.ifBlank { DefaultData.calculatePercentageFromItems(saat) },
+            checklistSebelum = sebelum,
+            checklistSaat = saat,
+            catatan = payload.catatan.ifBlank { f["catatan"].orEmpty() },
+            kotaTanggal = kotaTanggal
+        )
+    }
+
+    private fun buildPdfReportDataFromEntity(doc: PiEntity): PdfReportData {
+        val adapter = moshi.adapter<List<ChecklistItem>>(checklistListType)
+        val sebelum = try {
+            adapter.fromJson(doc.checklistSebelumJson)?.ifEmpty { DefaultData.createDefaultChecklistSebelum() }
+                ?: DefaultData.createDefaultChecklistSebelum()
+        } catch (_: Exception) {
+            DefaultData.createDefaultChecklistSebelum()
+        }
+        val saat = try {
+            adapter.fromJson(doc.checklistSaatJson)?.ifEmpty { DefaultData.createDefaultChecklistSaat() }
+                ?: DefaultData.createDefaultChecklistSaat()
+        } catch (_: Exception) {
+            DefaultData.createDefaultChecklistSaat()
+        }
+
+        return PdfReportData(
+            idPi = doc.idPi,
+            namaToko = doc.namaToko,
+            tglPiDisplay = doc.tglPiDisplay.ifBlank { DateUtils.formatTanggalIndo(doc.tglPi) },
+            periodeDisplay = doc.periodeDisplay.ifBlank { DateUtils.formatPeriodeIndo(doc.perStart, doc.perEnd) },
+            groupPi = doc.groupPi,
+            sistem = if (doc.stokSistem != 0L) Math.abs(doc.stokSistem).toString() else "",
+            fisik = if (doc.stokFisik != 0L) Math.abs(doc.stokFisik).toString() else "",
+            omset = if (doc.omset != 0L) Math.abs(doc.omset).toString() else "",
+            btk = CurrencyFormatter.formatRupiah(doc.btk),
+            selisih = CurrencyFormatter.formatRupiah(doc.selisih),
+            totalPbhReward = CurrencyFormatter.formatRupiah(doc.adjustment),
+            pctSebelum = doc.pctSebelum.ifBlank { DefaultData.calculatePercentageFromItems(sebelum) },
+            pctSaat = doc.pctSaat.ifBlank { DefaultData.calculatePercentageFromItems(saat) },
+            checklistSebelum = sebelum,
+            checklistSaat = saat,
+            catatan = doc.catatan,
+            kotaTanggal = doc.kotaTanggal.ifBlank { DateUtils.getCityDateFormatted(dateStr = doc.tglPi) }
+        )
     }
 
     fun dismissPdfPreview() {

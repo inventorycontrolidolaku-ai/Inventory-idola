@@ -139,7 +139,7 @@ object PdfGenerator {
             textSize = 12.5f
             letterSpacing = 0.02f
         }
-        canvas.drawText("BERITA ACARA PHYSICAL INVENTORY (PI)", margin, y, titlePaint)
+        canvas.drawText("BERITA ACARA SEBELUM PELAKSANAAN PI", margin, y, titlePaint)
         y += 14f
 
         val infoLabelWidth = 75f
@@ -200,12 +200,9 @@ object PdfGenerator {
         y += rowH1
 
         val globalRows = listOf(
-            Triple("1", "Realisasi Stok System toko", data.sistem),
-            Triple("2", "Realisasi Stok Fisik ( Hasil PI)", data.fisik),
-            Triple("3", "Omset periode", data.omset),
-            Triple("4", "BTK 0.35%", data.btk),
-            Triple("5", "Selisih stok sistem vs hasil PI (+/-)", data.selisih),
-            Triple("6", "Total PBH/Reward", data.totalPbhReward)
+            Triple("1", "Realisasi Stok System toko", if (data.sistem.isBlank()) "0" else CurrencyFormatter.formatRupiah(CurrencyFormatter.parseRupiah(data.sistem))),
+            Triple("2", "Realisasi Stok Fisik ( Hasil PI)", if (data.fisik.isBlank()) "0" else CurrencyFormatter.formatRupiah(CurrencyFormatter.parseRupiah(data.fisik))),
+            Triple("3", "Selisih stok sistem vs hasil PI (+/-)", data.selisih)
         )
 
         val rowNormalPaint = Paint(baseTextPaint).apply {
@@ -218,7 +215,7 @@ object PdfGenerator {
         }
 
         globalRows.forEach { (no, uraian, total) ->
-            val isSelisih = no == "5"
+            val isSelisih = no == "3"
             val fill = if (isSelisih) pinkSelisihPaint else null
             val paintToUse = if (isSelisih) rowBoldPaint else rowNormalPaint
             drawCell(canvas, margin, y, col1No, rowH1, no, paintToUse, borderPaint, fill, alignCenter = true)

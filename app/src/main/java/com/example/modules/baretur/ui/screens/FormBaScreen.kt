@@ -19,20 +19,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,19 +58,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.example.modules.piglobal.util.NumericOutlinedTextField
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -80,8 +83,6 @@ import com.example.modules.baretur.data.model.MasterItem
 import com.example.modules.baretur.ui.BaViewModel
 import com.example.modules.baretur.ui.components.BarcodeScannerDialog
 import com.example.modules.baretur.ui.components.EmailDialog
-import com.example.modules.baretur.ui.components.GreenDarkRetur
-import com.example.modules.baretur.ui.components.GreenLightRetur
 import com.example.modules.baretur.ui.components.GreenPrimaryRetur
 import com.example.modules.baretur.ui.components.ImportExcelDialog
 import com.example.modules.baretur.ui.components.RedDangerRetur
@@ -89,6 +90,21 @@ import com.example.modules.baretur.ui.components.SignatureDialog
 import com.example.modules.baretur.util.ExcelHelper
 import com.example.modules.baretur.util.FormatUtil
 import com.example.modules.baretur.util.PdfExporter
+import com.example.ui.components.PickerStoreItem
+import com.example.ui.components.SharedStorePickerDialog
+import com.example.ui.theme.HubAccent
+import com.example.ui.theme.HubBlueSoft
+import com.example.ui.theme.HubInkMuted
+import com.example.ui.theme.HubResponsivePair
+import com.example.ui.theme.HubResponsiveThree
+import com.example.ui.theme.HubStatusWarning
+import com.example.ui.theme.HubStatusWarningBg
+import com.example.ui.theme.HubSubtleBg
+import com.example.ui.theme.HubSurfaceColor
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.minActionHeight
+import com.example.ui.theme.pdaFormFieldOrder
+import com.example.ui.theme.pdaScannerEnter
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,6 +113,8 @@ fun FormBaScreen(
     viewModel: BaViewModel
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val spec = LocalHubViewportSpec.current
     val formState by viewModel.formState.collectAsState()
     val masterBarang by viewModel.masterBarang.collectAsState()
     val masterToko by viewModel.masterToko.collectAsState()
@@ -135,7 +153,7 @@ fun FormBaScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(16.dp)
+            .padding(spec.screenPadding)
             .testTag("form_ba_screen")
     ) {
         // --- 1. Company Letterhead Header ---
@@ -145,7 +163,7 @@ fun FormBaScreen(
             elevation = CardDefaults.cardElevation(2.dp),
             shape = RoundedCornerShape(12.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -154,8 +172,8 @@ fun FormBaScreen(
                         painter = painterResource(id = R.drawable.logo_idola_baru),
                         contentDescription = "Logo Idolmart",
                         modifier = Modifier
-                            .width(86.dp)
-                            .height(56.dp)
+                            .width(if (spec.isNarrowWidth) 68.dp else 86.dp)
+                            .height(if (spec.isNarrowWidth) 46.dp else 56.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(Color.White),
                         contentScale = ContentScale.Fit
@@ -164,18 +182,18 @@ fun FormBaScreen(
                         Text(
                             "PT. IDOLA CAHAYA SEMESTA",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            color = GreenDarkRetur
+                            fontSize = if (spec.isNarrowWidth) 13.5.sp else 15.sp,
+                            color = HubAccent
                         )
                         Text(
                             "Office: Jl. Raya Jati Bening No. 60A, Pondok Gede, Bekasi 17412",
                             fontSize = 10.5.sp,
-                            color = Color.DarkGray
+                            color = HubInkMuted
                         )
                         Text(
                             "Tlp: (021) 296 808 38 | Fax: 021 - 84 900 387",
                             fontSize = 10.5.sp,
-                            color = Color.Gray
+                            color = HubInkMuted
                         )
                     }
                 }
@@ -187,14 +205,14 @@ fun FormBaScreen(
                     Text(
                         "BERITA ACARA TEMUAN BARANG RETUR / TIDAK LAYAK JUAL",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.5.sp,
-                        color = MaterialTheme.colorScheme.primary
+                        fontSize = if (spec.isNarrowWidth) 11.5.sp else 12.5.sp,
+                        color = HubAccent
                     )
                 }
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(spec.sectionSpacing))
 
         // --- 2. Metadata Section ---
         Card(
@@ -203,26 +221,20 @@ fun FormBaScreen(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(1.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Informasi Pemeriksaan", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    TextButton(onClick = { viewModel.refreshAllFromServer() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (isLoading) "Memuat..." else "Sinkron Master", fontSize = 11.sp)
-                    }
-                }
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
+                Text("Informasi Pemeriksaan", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Spacer(Modifier.height(6.dp))
 
                 OutlinedTextField(
                     value = formState.nomor,
                     onValueChange = { viewModel.updateNomor(it) },
                     label = { Text("Nomor Berita Acara") },
                     placeholder = { Text("Kosongkan untuk nomor otomatis spreadsheet") },
-                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager),
                     supportingText = { Text("Otomatis digenerate oleh sistem jika kosong", fontSize = 10.sp) }
                 )
 
@@ -243,69 +255,81 @@ fun FormBaScreen(
 
                 Spacer(Modifier.height(8.dp))
 
-                ExposedDropdownMenuBox(
-                    expanded = tokoExpanded,
-                    onExpandedChange = { tokoExpanded = !tokoExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                val pickerStores = remember(masterToko) {
+                    masterToko.map {
+                        PickerStoreItem(
+                            namaToko = it.nama,
+                            kodeToko = it.kode.takeIf { code -> code.isNotBlank() && code != "TOKO" }
+                        )
+                    }
+                }
+
+                Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
                         value = formState.toko,
-                        onValueChange = { viewModel.updateToko(it) },
-                        label = { Text("Nama Toko") },
-                        placeholder = { Text("Ketik nama toko... (misal: Jati Bening)") },
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Nama Toko (${masterToko.size} tersedia)") },
+                        placeholder = { Text("Ketuk untuk memilih toko...") },
                         trailingIcon = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (formState.kodeToko.isNotBlank() && formState.kodeToko != "TOKO") {
                                     Surface(
-                                        color = GreenLightRetur,
+                                        color = HubBlueSoft,
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.padding(end = 4.dp)
                                     ) {
                                         Text(
                                             formState.kodeToko,
-                                            color = GreenDarkRetur,
+                                            color = HubAccent,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.sp,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                         )
                                     }
                                 }
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = tokoExpanded)
-                            }
-                        },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
-
-                    val filteredToko = masterToko.filter {
-                        it.nama.contains(formState.toko, ignoreCase = true) || it.kode.contains(formState.toko, ignoreCase = true)
-                    }
-
-                    if (filteredToko.isNotEmpty()) {
-                        ExposedDropdownMenu(
-                            expanded = tokoExpanded,
-                            onDismissRequest = { tokoExpanded = false }
-                        ) {
-                            filteredToko.take(10).forEach { tokoItem ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(tokoItem.nama, fontSize = 13.sp)
-                                            Text(tokoItem.kode, fontWeight = FontWeight.Bold, color = GreenPrimaryRetur, fontSize = 12.sp)
-                                        }
-                                    },
-                                    onClick = {
-                                        viewModel.updateToko(tokoItem.nama)
-                                        tokoExpanded = false
-                                    }
+                                Icon(
+                                    imageVector = Icons.Default.ArrowDropDown,
+                                    contentDescription = "Pilih dari semua toko"
                                 )
                             }
-                        }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clickable { tokoExpanded = true }
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = { tokoExpanded = true }) {
+                        Text(
+                            text = "Pilih dari Daftar (${masterToko.size})",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
+                }
+
+                if (tokoExpanded) {
+                    SharedStorePickerDialog(
+                        title = "Pilih Toko Pelaksanaan Retur",
+                        stores = pickerStores,
+                        currentStore = formState.toko,
+                        isLoading = isLoading,
+                        onRefresh = { viewModel.refreshAllFromServer() },
+                        onSelect = { selected ->
+                            viewModel.updateToko(selected.namaToko)
+                            tokoExpanded = false
+                        },
+                        onDismiss = { tokoExpanded = false },
+                        dialogTestTag = "dialog_ba_retur_store_picker"
+                    )
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -315,12 +339,16 @@ fun FormBaScreen(
                     onValueChange = { viewModel.updatePic(it) },
                     label = { Text("Nama PIC / Kepala Toko") },
                     placeholder = { Text("Nama lengkap kepala toko / PIC") },
-                    modifier = Modifier.fillMaxWidth()
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager)
                 )
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(spec.sectionSpacing))
 
         // --- 3. Section A: Data Temuan Barang ---
         Card(
@@ -329,64 +357,64 @@ fun FormBaScreen(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(1.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("A. DATA TEMUAN BARANG", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                        Text("${formState.barang.size} baris item tercatat", fontSize = 11.sp, color = Color.Gray)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(
-                            onClick = { ExcelHelper.shareTemplateFile(context, asXlsx = true) },
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                            modifier = Modifier
-                                .height(34.dp)
-                                .testTag("btn_download_template_excel_toolbar")
-                        ) {
-                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(13.dp), tint = GreenPrimaryRetur)
-                            Spacer(Modifier.width(3.dp))
-                            Text("Template", fontSize = 10.5.sp, color = GreenDarkRetur, fontWeight = FontWeight.SemiBold)
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text("A. DATA TEMUAN BARANG", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                    Text("${formState.barang.size} baris item tercatat", fontSize = 11.sp, color = HubInkMuted)
+                    Spacer(Modifier.height(8.dp))
+                    HubResponsiveThree(
+                        spacing = 6.dp,
+                        first = { mod ->
+                            OutlinedButton(
+                                onClick = { ExcelHelper.shareTemplateFile(context, asXlsx = true) },
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                                modifier = mod
+                                    .minActionHeight(42.dp)
+                                    .testTag("btn_download_template_excel_toolbar")
+                            ) {
+                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(14.dp), tint = HubAccent)
+                                Spacer(Modifier.width(4.dp))
+                                Text("Template", fontSize = 11.sp, color = HubAccent, fontWeight = FontWeight.SemiBold)
+                            }
+                        },
+                        second = { mod ->
+                            FilledTonalButton(
+                                onClick = { showImportDialog = true },
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = HubBlueSoft,
+                                    contentColor = HubAccent
+                                ),
+                                modifier = mod
+                                    .minActionHeight(42.dp)
+                                    .testTag("btn_import_excel_toolbar")
+                            ) {
+                                Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Impor Excel", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        },
+                        third = { mod ->
+                            FilledTonalButton(
+                                onClick = { showScannerDialog = true },
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = HubStatusWarningBg,
+                                    contentColor = HubStatusWarning
+                                ),
+                                modifier = mod
+                                    .minActionHeight(42.dp)
+                                    .testTag("btn_scan_pda_toolbar")
+                            ) {
+                                Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(14.dp), tint = HubStatusWarning)
+                                Spacer(Modifier.width(4.dp))
+                                Text("Scan PDA", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
-
-                        FilledTonalButton(
-                            onClick = { showImportDialog = true },
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = GreenLightRetur,
-                                contentColor = GreenDarkRetur
-                            ),
-                            modifier = Modifier
-                                .height(34.dp)
-                                .testTag("btn_import_excel_toolbar")
-                        ) {
-                            Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(3.dp))
-                            Text("Impor Excel", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        FilledTonalButton(
-                            onClick = { showScannerDialog = true },
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = Color(0xFFFEF3C7),
-                                contentColor = Color(0xFFB45309)
-                            ),
-                            modifier = Modifier
-                                .height(34.dp)
-                                .testTag("btn_scan_pda_toolbar")
-                        ) {
-                            Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color(0xFFB45309))
-                            Spacer(Modifier.width(3.dp))
-                            Text("Scan PDA", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
+                    )
                 }
 
                 Spacer(Modifier.height(10.dp))
@@ -406,58 +434,60 @@ fun FormBaScreen(
                     Spacer(Modifier.height(10.dp))
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { viewModel.addRow() },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(3.dp))
-                        Text("Tambah", fontSize = 11.5.sp)
+                HubResponsiveThree(
+                    spacing = 6.dp,
+                    first = { mod ->
+                        OutlinedButton(
+                            onClick = { viewModel.addRow() },
+                            modifier = mod.minActionHeight(42.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Tambah Baris", fontSize = 11.5.sp)
+                        }
+                    },
+                    second = { mod ->
+                        FilledTonalButton(
+                            onClick = { showScannerDialog = true },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = HubStatusWarningBg,
+                                contentColor = HubStatusWarning
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                            modifier = mod
+                                .minActionHeight(42.dp)
+                                .testTag("btn_scan_pda_bottom")
+                        ) {
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(15.dp), tint = HubStatusWarning)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Scan PDA", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    third = { mod ->
+                        Button(
+                            onClick = { showImportDialog = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                            modifier = mod
+                                .minActionHeight(42.dp)
+                                .testTag("btn_import_excel_bottom")
+                        ) {
+                            Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Impor Excel", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
-
-                    FilledTonalButton(
-                        onClick = { showScannerDialog = true },
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = Color(0xFFFEF3C7),
-                            contentColor = Color(0xFFB45309)
-                        ),
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp),
-                        modifier = Modifier
-                            .weight(1.15f)
-                            .testTag("btn_scan_pda_bottom")
-                    ) {
-                        Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color(0xFFB45309))
-                        Spacer(Modifier.width(3.dp))
-                        Text("Scan PDA", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    Button(
-                        onClick = { showImportDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimaryRetur),
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp),
-                        modifier = Modifier
-                            .weight(1.15f)
-                            .testTag("btn_import_excel_bottom")
-                    ) {
-                        Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(3.dp))
-                        Text("Impor Excel", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+                )
 
                 Spacer(Modifier.height(12.dp))
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
+                    colors = CardDefaults.cardColors(containerColor = HubSubtleBg),
                     border = CardDefaults.outlinedCardBorder()
                 ) {
                     Row(
@@ -467,12 +497,12 @@ fun FormBaScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
-                            Text("Total Qty Barang:", fontSize = 11.5.sp, color = Color.Gray)
-                            Text("${FormatUtil.formatNumber(formState.totalQty.toLong())} pcs", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = GreenPrimaryRetur)
+                            Text("Total Qty Barang:", fontSize = 11.5.sp, color = HubInkMuted)
+                            Text("${FormatUtil.formatNumber(formState.totalQty.toLong())} pcs", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = HubAccent)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("Total Nilai Retur:", fontSize = 11.5.sp, color = Color.Gray)
-                            Text(FormatUtil.formatRupiah(formState.totalNilai), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = GreenDarkRetur)
+                            Text("Total Nilai Retur:", fontSize = 11.5.sp, color = HubInkMuted)
+                            Text(FormatUtil.formatRupiah(formState.totalNilai), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = HubAccent)
                         }
                     }
                 }
@@ -494,7 +524,7 @@ fun FormBaScreen(
                 Text(
                     "Berdasarkan hasil pemeriksaan di area toko, barang teridentifikasi sebagai barang retur / tidak layak jual yang wajib diproses retur ke DC (Distribution Center). Barang tersebut tidak diperkenankan dipajang atau dicampur kembali dengan barang layak jual.",
                     fontSize = 11.5.sp,
-                    color = Color.DarkGray,
+                    color = HubInkMuted,
                     lineHeight = 16.sp
                 )
 
@@ -510,7 +540,7 @@ fun FormBaScreen(
                     "5. Memastikan tidak ada barang retur yang tertinggal atau tercampur.",
                     "6. Melakukan monitoring hingga proses retur selesai dan terverifikasi."
                 ).forEach { point ->
-                    Text(point, fontSize = 11.5.sp, color = Color.DarkGray, modifier = Modifier.padding(vertical = 2.dp))
+                    Text(point, fontSize = 11.5.sp, color = HubInkMuted, modifier = Modifier.padding(vertical = 2.dp))
                 }
             }
         }
@@ -548,7 +578,11 @@ fun FormBaScreen(
                     onValueChange = { viewModel.updatePicRetur(it) },
                     label = { Text("PIC / Penanggung Jawab Retur") },
                     placeholder = { Text("Nama penanggung jawab") },
-                    modifier = Modifier.fillMaxWidth()
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager)
                 )
 
                 Spacer(Modifier.height(8.dp))
@@ -573,7 +607,11 @@ fun FormBaScreen(
                     onValueChange = { viewModel.updateBukti(it) },
                     label = { Text("Nomor Dokumen / Bukti Retur") },
                     placeholder = { Text("contoh: SJ-DC/2026/01") },
-                    modifier = Modifier.fillMaxWidth()
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager)
                 )
 
                 Spacer(Modifier.height(10.dp))
@@ -599,8 +637,8 @@ fun FormBaScreen(
                                 { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp)) }
                             } else null,
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = GreenLightRetur,
-                                selectedLabelColor = GreenDarkRetur
+                                selectedContainerColor = HubBlueSoft,
+                                selectedLabelColor = HubAccent
                             ),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -614,13 +652,15 @@ fun FormBaScreen(
                     onValueChange = { viewModel.updateCatatan(it) },
                     label = { Text("Catatan / Keterangan Tambahan") },
                     placeholder = { Text("Tuliskan catatan tindak lanjut...") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager, moveNextOnEnter = false),
                     minLines = 2
                 )
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(spec.sectionSpacing))
 
         // --- 6. Section E & Tanda Tangan ---
         Card(
@@ -629,13 +669,13 @@ fun FormBaScreen(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(1.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Text("E. PERNYATAAN DAN TANDA TANGAN", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Dengan ditandatanganinya Berita Acara ini, pihak toko bertanggung jawab menindaklanjuti temuan barang retur sesuai prosedur yang berlaku.",
                     fontSize = 11.sp,
-                    color = Color.DarkGray
+                    color = HubInkMuted
                 )
                 Spacer(Modifier.height(10.dp))
 
@@ -653,35 +693,37 @@ fun FormBaScreen(
 
                 Spacer(Modifier.height(10.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SignatureCard(
-                        role = "TIM INVENTORY CONTROL",
-                        name = formState.signerIc.ifBlank { "Tim IC" },
-                        modifier = Modifier.weight(1f),
-                        onClick = { signatureTarget = "ic" }
-                    )
-
-                    SignatureCard(
-                        role = "KEPALA TOKO / PIC",
-                        name = formState.signerPic.ifBlank { formState.pic.ifBlank { "Kepala Toko" } },
-                        modifier = Modifier.weight(1f),
-                        onClick = { signatureTarget = "pic" }
-                    )
-
-                    SignatureCard(
-                        role = "SAKSI",
-                        name = formState.signerSaksi.ifBlank { "Saksi" },
-                        modifier = Modifier.weight(1f),
-                        onClick = { signatureTarget = "saksi" }
-                    )
-                }
+                HubResponsiveThree(
+                    spacing = 8.dp,
+                    first = { mod ->
+                        SignatureCard(
+                            role = "TIM INVENTORY CONTROL",
+                            name = formState.signerIc.ifBlank { "Tim IC" },
+                            modifier = mod,
+                            onClick = { signatureTarget = "ic" }
+                        )
+                    },
+                    second = { mod ->
+                        SignatureCard(
+                            role = "KEPALA TOKO / PIC",
+                            name = formState.signerPic.ifBlank { formState.pic.ifBlank { "Kepala Toko" } },
+                            modifier = mod,
+                            onClick = { signatureTarget = "pic" }
+                        )
+                    },
+                    third = { mod ->
+                        SignatureCard(
+                            role = "SAKSI",
+                            name = formState.signerSaksi.ifBlank { "Saksi" },
+                            modifier = mod,
+                            onClick = { signatureTarget = "saksi" }
+                        )
+                    }
+                )
             }
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(spec.sectionSpacing))
 
         // --- 7. Bottom Action Buttons ---
         Column(
@@ -720,44 +762,46 @@ fun FormBaScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .minActionHeight(48.dp)
                     .testTag("btn_simpan_ba_retur"),
                 enabled = !isSubmitting
             ) {
                 if (isSubmitting) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text("Menyimpan ke Spreadsheet & Membuat PDF...", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Menyimpan & Membuat PDF...", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 } else {
                     Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Simpan ke Spreadsheet & Cetak PDF", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Simpan ke Spreadsheet & Cetak PDF", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = { showEmailDialog = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Kirim Email", fontSize = 12.sp)
+            HubResponsivePair(
+                horizontalSpacing = 8.dp,
+                verticalSpacing = 8.dp,
+                first = { mod ->
+                    Button(
+                        onClick = { showEmailDialog = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                        modifier = mod.minActionHeight(44.dp)
+                    ) {
+                        Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Kirim Email", fontSize = 12.sp)
+                    }
+                },
+                second = { mod ->
+                    OutlinedButton(
+                        onClick = { viewModel.resetForm() },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF6C757D)),
+                        modifier = mod.minActionHeight(44.dp)
+                    ) {
+                        Text("Reset Form", fontSize = 12.sp)
+                    }
                 }
-
-                OutlinedButton(
-                    onClick = { viewModel.resetForm() },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF6C757D)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Reset Form", fontSize = 12.sp)
-                }
-            }
-            Spacer(Modifier.height(24.dp))
+            )
+            Spacer(Modifier.height(20.dp))
         }
     }
 
@@ -832,24 +876,26 @@ fun ItemRowCard(
     onAlasanChanged: (String) -> Unit,
     onDelete: () -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
+    val spec = LocalHubViewportSpec.current
     var alasanExpanded by remember { mutableStateOf(false) }
     var skuExpanded by remember { mutableStateOf(false) }
     val alasanOptions = listOf("Rusak/Mati", "Pecah/Patah", "Kotor", "Kemasan Rusak", "Lainnya")
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
+        colors = CardDefaults.cardColors(containerColor = HubSubtleBg),
         border = CardDefaults.outlinedCardBorder()
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(spec.cardPadding)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("#${index + 1}", fontWeight = FontWeight.Bold, color = GreenPrimaryRetur, fontSize = 12.sp)
-                IconButton(onClick = onDelete, modifier = Modifier.size(24.dp)) {
-                    Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = RedDangerRetur, modifier = Modifier.size(16.dp))
+                Text("#${index + 1}", fontWeight = FontWeight.Bold, color = HubAccent, fontSize = 12.sp)
+                IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
+                    Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = RedDangerRetur, modifier = Modifier.size(18.dp))
                 }
             }
 
@@ -868,9 +914,32 @@ fun ItemRowCard(
                     },
                     label = { Text("SKU / Barcode") },
                     placeholder = { Text("Ketik SKU...") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(
+                        onNext = {
+                            val match = masterBarang.firstOrNull {
+                                it.sku.equals(item.sku, ignoreCase = true) ||
+                                        it.barcode.equals(item.sku, ignoreCase = true)
+                            }
+                            if (match != null) onSkuChanged(match.sku)
+                            skuExpanded = false
+                            focusManager.moveFocus(FocusDirection.Next)
+                        }
+                    ),
                     modifier = Modifier
                         .menuAnchor()
                         .fillMaxWidth()
+                        .pdaScannerEnter {
+                            val match = masterBarang.firstOrNull {
+                                it.sku.equals(item.sku, ignoreCase = true) ||
+                                        it.barcode.equals(item.sku, ignoreCase = true)
+                            }
+                            if (match != null) onSkuChanged(match.sku)
+                            skuExpanded = false
+                            focusManager.moveFocus(FocusDirection.Next)
+                        }
+                        .pdaFormFieldOrder(focusManager)
                 )
 
                 val suggestions = masterBarang.filter {
@@ -907,31 +976,40 @@ fun ItemRowCard(
                 onValueChange = onNamaChanged,
                 label = { Text("Nama Item") },
                 placeholder = { Text("Otomatis terisi dari master barang") },
-                modifier = Modifier.fillMaxWidth()
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pdaFormFieldOrder(focusManager)
             )
 
             Spacer(Modifier.height(6.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = if (item.qty == 0) "" else item.qty.toString(),
-                    onValueChange = { onQtyChanged(it.toIntOrNull() ?: 0) },
-                    label = { Text("Qty") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f)
-                )
-
-                OutlinedTextField(
-                    value = if (item.harga == 0L) "" else FormatUtil.formatNumber(item.harga),
-                    onValueChange = { onHargaChanged(FormatUtil.parseNumber(it)) },
-                    label = { Text("Harga (Rp)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1.5f)
-                )
-            }
+            HubResponsivePair(
+                horizontalSpacing = 8.dp,
+                verticalSpacing = 6.dp,
+                firstWeight = 1f,
+                secondWeight = 1.5f,
+                first = { mod ->
+                    NumericOutlinedTextField(
+                        value = if (item.qty == 0) "" else item.qty.toString(),
+                        onValueChange = { onQtyChanged(it.toIntOrNull() ?: 0) },
+                        separator = null,
+                        maxDigits = 9,
+                        label = { Text("Qty") },
+                        modifier = mod
+                    )
+                },
+                second = { mod ->
+                    NumericOutlinedTextField(
+                        value = if (item.harga == 0L) "" else item.harga.toString(),
+                        onValueChange = { onHargaChanged(it.toLongOrNull() ?: 0L) },
+                        separator = '.',
+                        label = { Text("Harga (Rp)") },
+                        modifier = mod
+                    )
+                }
+            )
 
             Spacer(Modifier.height(6.dp))
 
@@ -976,7 +1054,7 @@ fun ItemRowCard(
                     "Subtotal: ${FormatUtil.formatRupiah(item.totalNilai)}",
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.5.sp,
-                    color = GreenDarkRetur
+                    color = HubAccent
                 )
             }
         }
@@ -993,7 +1071,7 @@ fun SignatureCard(
     Card(
         modifier = modifier
             .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
         border = CardDefaults.outlinedCardBorder()
     ) {
         Column(
@@ -1002,7 +1080,7 @@ fun SignatureCard(
         ) {
             Text(role, fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1)
             Spacer(Modifier.height(18.dp))
-            Icon(Icons.Default.Draw, contentDescription = null, tint = Color.LightGray, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Draw, contentDescription = null, tint = HubInkMuted, modifier = Modifier.size(18.dp))
             Spacer(Modifier.height(18.dp))
             Text(name, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }

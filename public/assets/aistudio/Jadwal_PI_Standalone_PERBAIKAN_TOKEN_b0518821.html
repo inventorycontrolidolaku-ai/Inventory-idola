@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="id"><head><base target="_top"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jadwal PI Idolmart (Standalone)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--p:#1e40af;--bg:#f2f4fa;--tx:#171c2b;--mu:#5b6478;--ok:#0f7a4d;--bad:#b42318}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:80px}
+.top{position:sticky;top:0;z-index:5;background:var(--p);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
+.logo{font-size:20px}.net{font-size:11px;background:#d1fae5;color:#065f46;border-radius:99px;padding:2px 8px;margin-left:6px}
+.net.demo{background:#fef3c7;color:#92400e}.net.off{background:#fee2e2;color:#991b1b}
+.ib{background:#ffffff22;color:#fff;border:0;border-radius:10px;width:38px;height:38px;font-size:20px;cursor:pointer}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0 0 2px}h2{font-size:16px;margin:18px 0 8px}
+.mu{color:var(--mu);font-size:13px}
+select,.q{width:100%;padding:11px 12px;border:1px solid #d5daea;border-radius:12px;background:#fff;font:inherit;color:inherit;margin:10px 0 0}
+.fl{display:flex;gap:8px}.fl select{flex:1}
+.card{background:#fff;border-radius:16px;padding:14px;margin-top:12px;box-shadow:0 1px 3px #0001}
+.wk{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.ib2{border:0;background:#eef1fb;border-radius:8px;width:30px;height:30px;font-size:18px;cursor:pointer;margin-left:4px}
+.strip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.day{border:0;background:#eef1fb;border-radius:12px;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;cursor:pointer;color:inherit}
+.day b{font-size:18px}.day small{font-size:11px;color:var(--mu)}
+.day.on{background:var(--p);color:#fff}.day.on small{color:#dbe4ff}
+.dot{width:6px;height:6px;border-radius:50%;background:transparent}.dot.b{background:#3b5bdb}.dot.g{background:#16a34a}
+.ev,.rw{width:100%;text-align:left;border:0;background:#fff;border-radius:16px;padding:14px;margin-top:10px;box-shadow:0 1px 3px #0001;font:inherit;color:inherit;cursor:pointer}
+.ev{border-left:5px solid #3b5bdb}.ev.done{border-color:#16a34a}.ev.late{border-color:var(--bad)}.ev.today{border-color:#f59e0b}.ev.hist{border-color:#9aa3b8}
+.evt,.evf,.dh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.evn{font-size:18px;font-weight:700;margin:6px 0 2px}.evf{margin-top:10px;font-size:13px}
+.tag{font-size:12px;background:#fee2e2;color:#991b1b;border-radius:99px;padding:2px 9px}
+.team{background:#eef1fb;color:var(--p);border-radius:8px;padding:2px 8px;font-weight:600}
+.pill{font-size:12px;border-radius:99px;padding:2px 9px;white-space:nowrap}
+.pill.ok{background:#bbf7d0;color:#065f46}.pill.plan{background:#e0e7ff;color:#1e3a8a}.pill.now{background:#fde68a;color:#92400e}
+.pill.late{background:#fee2e2;color:#991b1b}.pill.hist{background:#e5e7eb;color:#4b5563}
+.sh{display:flex;justify-content:space-between;align-items:baseline}.sh a{color:var(--p);font-size:13px;text-decoration:none}
+.rw{display:flex;align-items:center;gap:12px;padding:12px}
+.dt{background:#e0e7ff;color:var(--p);border-radius:12px;min-width:52px;padding:6px 0;text-align:center;display:flex;flex-direction:column}
+.dt small{font-size:11px}.dt b{font-size:20px;line-height:1}
+.rm{flex:1;display:flex;flex-direction:column;min-width:0}.rm b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{background:#fff;border-radius:16px;padding:18px;text-align:center;color:var(--mu);margin-top:10px}
+.lnk{border:0;background:none;color:var(--p);font:inherit;font-weight:600;cursor:pointer;margin-top:6px}
+.err{background:#fee2e2;color:#991b1b;border-radius:12px;padding:12px;margin-bottom:12px}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;justify-content:center;gap:40px;border-top:1px solid #e3e7f3;padding:8px 0 10px}
+.nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;font-size:20px;color:var(--mu);cursor:pointer;min-width:90px}
+.nav button span{font-size:12px}.nav button.on{color:var(--p);font-weight:700}
+dialog{border:0;border-radius:18px;padding:18px;width:min(480px,94vw);max-height:88vh}
+dialog::backdrop{background:#0008}
+.dh b{font-size:18px}.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #eef0f6}
+.kv span:last-child{text-align:right;font-weight:600}.neg{color:var(--bad)}.pill.bud{background:#fef3c7;color:#92400e}.pill.off{background:#e5e7eb;color:#4b5563}.tg{display:flex;gap:4px;margin-top:3px;flex-wrap:wrap}
+.dg{font-size:13px;color:var(--p);margin:14px 0 2px;font-weight:700}
+.cl{width:100%;margin-top:14px;border:0;background:var(--p);color:#fff;border-radius:12px;padding:12px;font:inherit;font-weight:600;cursor:pointer}
+</style></head><body>
+<header class="top"><div><b class="logo">Idolmart</b><span id="net" class="net">Memuat…</span></div><button id="rf" class="ib" title="Muat ulang data">⟳</button></header>
+<main>
+<div id="err" class="err" hidden></div>
+<details class="card" id="src"><summary><b>Sumber data</b></summary>
+<input id="su" class="q" placeholder="https://script.google.com/macros/s/AKfycbxynKairqBK3KqMin4nyq__w1iZbkXia8DnIoRJ65wh5PNB9mnNvEZlqcufCEEKCLrKgA/exec">
+<input id="st" class="q" type="password" placeholder="58359346006d4d97acfd106d4ab7e72a9c858e532cbc4a2b96bc81e6e83dbe16">
+<button id="sb" class="cl">Simpan &amp; muat</button>
+<div class="mu" style="margin:12px 0 4px">atau pilih file Excel (.xlsx) langsung, tanpa Apps Script:</div>
+<input id="xf" type="file" accept=".xlsx,.xls">
+</details>
+<h1>Jadwal Physical Inventory</h1><div id="sub" class="mu"></div>
+<select id="fs" aria-label="Filter toko"></select>
+<div class="fl"><select id="fa" aria-label="Status toko"><option value="1">Toko aktif saja</option><option value="all">Semua status</option><option value="0">Tidak aktif</option></select><select id="fb" aria-label="Budget"><option value="">Budget: semua</option><option value="1">Butuh budget</option><option value="0">Tanpa budget</option></select></div>
+<section id="vj">
+ <div class="card"><div class="wk"><b id="wkt"></b><span><button id="pv" class="ib2" aria-label="Minggu sebelumnya">‹</button><button id="nx" class="ib2" aria-label="Minggu berikutnya">›</button></span></div><div id="strip" class="strip"></div></div>
+ <div id="ag"></div>
+ <div class="sh"><h2>Daftar Jadwal Berikutnya</h2><a href="#" id="all">Lihat Semua</a></div>
+ <div id="nxl"></div>
+</section>
+<section id="vd" hidden>
+ <div class="fl"><select id="fm" aria-label="Bulan"></select><select id="ft" aria-label="Tim"><option value="">Semua Tim</option><option>ZAE</option><option>ISN</option><option>GBG</option></select></div>
+ <input id="q" class="q" type="search" placeholder="Cari toko / kode / ASPV / AM">
+ <div id="sum" class="mu" style="margin-top:10px"></div><div id="dl"></div>
+</section>
+</main>
+<nav class="nav"><button id="n1" class="on">📅<span>Jadwal</span></button><button id="n2">☰<span>Daftar</span></button></nav>
+<dialog id="dlg"></dialog>
+<script>
+/* ⭐ FIX: konfigurasi default — isi URL & token di sini agar tidak perlu ketik tiap buka */
+const HARDCODED = {
+  URL: 'https://script.google.com/macros/s/AKfycbxynKairqBK3KqMin4nyq__w1iZbkXia8DnIoRJ65wh5PNB9mnNvEZlqcufCEEKCLrKgA/exec',
+  TOKEN: '58359346006d4d97acfd106d4ab7e72a9c858e532cbc4a2b96bc81e6e83dbe16' // Isi token baru melalui menu Sumber data; jangan tanam token rahasia di HTML.
+};
+
+const DEMO=typeof google==='undefined'||!google.script;
+const TODAY=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'});
+const $=s=>document.querySelector(s);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const dd=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/864e5);
+const add=(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10);
+const fm=(d,o)=>new Date(Date.parse(d)).toLocaleDateString('id-ID',Object.assign({timeZone:'UTC'},o));
+const rp=n=>n==null?'-':new Intl.NumberFormat('id-ID').format(n);
+const ST={done:['Selesai','ok'],today:['Hari ini','now'],plan:['Terjadwal','plan'],late:['Belum realisasi','late'],hist:['Riwayat','hist']};
+let D,S=[],E=[],cur={tab:'j',store:'',sel:TODAY,base:TODAY,month:'',team:'',q:'',akt:'1',bud:''};
+
+const stat=e=>{const s=S[e.s];if(s.real&&Math.abs(dd(s.real,e.d))<=3)return'done';const d=dd(e.d,TODAY);return d===0?'today':d>0?'plan':d>=-(D.meta.overdue||14)?'late':'hist'};
+const hl=d=>{const n=dd(d,TODAY);return n===0?'Hari ini • H-0':n===1?'Besok • H-1':n>1?'H-'+n:'H+'+(-n)};
+const jam=e=>S[e.s].jam||D.meta.jam||'';
+const by=(a,b)=>a.d<b.d?-1:a.d>b.d?1:S[a.s].nama.localeCompare(S[b.s].nama);
+const evs=()=>E.filter(e=>{const s=S[e.s];return(!cur.store||s.nama===cur.store)&&(cur.akt==='all'||(cur.akt==='0'?!s.aktif:s.aktif))&&(!cur.bud||(cur.bud==='1')===s.budget)});
+const pill=k=>el('span','pill '+ST[k][1],ST[k][0]);
+const tags=s=>[s.budget&&el('span','pill bud','Butuh Budget'),!s.aktif&&el('span','pill off','Tidak Aktif')].filter(Boolean);
+
+function evCard(e){
+  const s=S[e.s],k=stat(e),b=el('button','ev '+k),t=el('div','evt'),f=el('div','evf');
+  t.append(el('span','tag',hl(e.d)),pill(k));
+  f.append(el('span',null,jam(e)?'🕘 '+jam(e)+' WIB':'PI Global '+e.n),el('span','team',s.team||'Tim belum diisi'));
+  const tg=el('div','tg');tg.append(...tags(s));
+  b.append(t,el('div','evn',s.nama),el('div','mu',[s.kode,s.area,s.aspv&&'ASPV '+s.aspv].filter(Boolean).join(' • ')),tg,f);
+  b.onclick=()=>detail(e);return b}
+function rowEv(e){
+  const s=S[e.s],b=el('button','rw'),dt=el('div','dt'),m=el('div','rm');
+  dt.append(el('small',null,fm(e.d,{month:'short'}).toUpperCase()),el('b',null,String(+e.d.slice(8))));
+  m.append(el('b',null,s.nama),el('span','mu',(jam(e)?jam(e)+' WIB • ':'')+(s.team||'-')+' • PI Global '+e.n));
+  const tg=tags(s);if(tg.length){const g=el('div','tg');g.append(...tg);m.append(g)}
+  b.append(dt,m,pill(stat(e)));b.onclick=()=>detail(e);return b}
+
+function strip(){
+  const box=$('#strip');box.replaceChildren();const m={};evs().forEach(e=>(m[e.d]=m[e.d]||[]).push(stat(e)));
+  for(let i=-3;i<=3;i++){const d=add(cur.base,i),b=el('button','day'+(d===cur.sel?' on':'')),dot=el('i','dot');
+    if(m[d])dot.classList.add(m[d].every(x=>x==='done')?'g':'b');
+    b.append(el('small',null,fm(d,{weekday:'short'})),el('b',null,String(+d.slice(8))),dot);
+    b.onclick=()=>{cur.sel=d;render()};box.append(b)}
+  $('#wkt').textContent=cur.base===TODAY?'Minggu Ini (H-3 s/d H+3)':fm(cur.base,{day:'numeric',month:'short',year:'numeric'})+' ±3 hari'}
+function agenda(){
+  const box=$('#ag');box.replaceChildren();
+  box.append(el('h2',null,fm(cur.sel,{weekday:'long',day:'numeric',month:'long',year:'numeric'})));
+  const l=evs().filter(e=>e.d===cur.sel).sort(by);
+  if(!l.length){const c=el('div','empty','Tidak ada jadwal PI pada tanggal ini.'),n=evs().filter(e=>e.d>cur.sel).sort(by)[0];
+    if(n){const b=el('button','lnk','Jadwal terdekat: '+fm(n.d,{day:'numeric',month:'short'})+' →');b.onclick=()=>{cur.sel=cur.base=n.d;render()};c.append(el('br'),b)}
+    box.append(c);return}
+  l.forEach(e=>box.append(evCard(e)))}
+function next(){
+  const box=$('#nxl');box.replaceChildren();const l=evs().filter(e=>e.d>cur.sel).sort(by).slice(0,5);
+  if(!l.length)box.append(el('div','empty','Tidak ada jadwal berikutnya.'));l.forEach(e=>box.append(rowEv(e)))}
+function list(){
+  const q=cur.q.toLowerCase();
+  const l=evs().filter(e=>{const s=S[e.s];return(!cur.month||e.d.startsWith(cur.month))&&(!cur.team||s.team===cur.team)&&(!q||[s.nama,s.kode,s.aspv,s.am].join(' ').toLowerCase().includes(q))}).sort(by);
+  const c={};l.forEach(e=>{const k=stat(e);c[k]=(c[k]||0)+1});
+  $('#sum').textContent=l.length+' jadwal • selesai '+(c.done||0)+' • terjadwal '+((c.plan||0)+(c.today||0))+' • belum realisasi '+(c.late||0);
+  const box=$('#dl');box.replaceChildren();if(!l.length)box.append(el('div','empty','Tidak ada data.'));l.forEach(e=>box.append(rowEv(e)))}
+function render(){if(cur.tab==='j'){strip();agenda();next()}else list()}
+
+function detail(e){
+  const s=S[e.s],k=stat(e),d=$('#dlg'),t=D.teams&&D.teams[s.team];
+  const ld=t?t.members.filter(m=>/leader/i.test(m.role)).map(m=>m.name).join(' & '):'';
+  const kv=(a,b,c)=>{const r=el('div','kv');r.append(el('span','mu',a),el('span',c,b==null||b===''?'-':b));return r};
+  const h=el('div','dh');h.append(el('b',null,s.nama),pill(k));
+  d.replaceChildren(h,
+    kv('Tanggal PI',fm(e.d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' ('+hl(e.d)+')'),
+    kv('Jadwal','PI Global '+e.n+(jam(e)?' • '+jam(e)+' WIB':'')),
+    kv('Tim PI',(s.team||'-')+(t?' ('+t.label+')':'')),kv('Leader PI',ld),
+    kv('ASPV',s.aspv),kv('AM',s.am),kv('Area / Cluster',s.area),kv('Kode toko',s.kode),kv('Status toko',s.aktif?'Aktif':'Tidak aktif',s.aktif?'':'neg'),kv('Butuh budget',s.budget?'Ya':'Tidak'),
+    kv(D.meta.stokLabel||'Stok',s.stok==null?'':'Rp '+rp(s.stok)));
+  if(k==='done'){d.append(el('div','dg','Hasil PI Global'),kv('Realisasi',fm(s.real,{day:'numeric',month:'long',year:'numeric'})),
+    kv('Stok sistem','Rp '+rp(s.sis)),kv('Stok fisik','Rp '+rp(s.fis)),kv('Selisih','Rp '+rp(s.sel),s.sel<0?'neg':''),
+    kv('Detail dikirim ke SPV',s.kirim?fm(s.kirim,{day:'numeric',month:'short',year:'numeric'}):''))}
+  if(s.ket)d.append(kv('Keterangan',s.ket));
+  const hs=E.filter(x=>S[x.s].nama===s.nama).sort(by).map(x=>fm(x.d,{day:'numeric',month:'short',year:'2-digit'}));
+  d.append(el('div','dg','Semua jadwal toko ini'),el('div','mu',hs.join(' • ')));
+  const c=el('button','cl','Tutup');c.onclick=()=>d.close();d.append(c);d.showModal()}
+
+function fill(){
+  const names=[...new Set(S.map(s=>s.nama))].sort();
+  $('#fs').replaceChildren(new Option('Semua Toko',''),...names.map(n=>new Option(n,n)));
+  const ms=[...new Set(E.map(e=>e.d.slice(0,7)))].sort();
+  $('#fm').replaceChildren(new Option('Semua Bulan',''),...ms.map(m=>new Option(fm(m+'-01',{month:'long',year:'numeric'}),m)));
+  cur.month=ms.includes(TODAY.slice(0,7))?TODAY.slice(0,7):'';$('#fm').value=cur.month}
+
+function ready(d,demo){
+  D=d;S=d.stores;E=d.events;fill();$('#err').hidden=true;
+  const n=$('#net');
+  n.textContent=demo?'Demo':'Online';
+  n.className='net'+(demo?' demo':'');
+  const extra = d.meta.rowsRead ? ' • baris dibaca '+d.meta.rowsRead : '';
+  $('#sub').textContent=S.length+' toko • diperbarui '+d.meta.updated+extra;
+  render()}
+function fail(m){
+  $('#err').hidden=false;$('#err').textContent='Gagal memuat data: '+m;
+  const n=$('#net');n.textContent='Offline';n.className='net off'}
+
+/* ⭐ FIX: konfigurasi dengan fallback ke HARDCODED */
+const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+// Gunakan kunci versi baru agar URL/token lama yang tersimpan tidak menimpa konfigurasi baru.
+const cfg = {
+  u: ls.get('pi_url_v2') || HARDCODED.URL,
+  t: ls.get('pi_tok_v2') || HARDCODED.TOKEN
+};
+
+/* ⭐ FIX: load() dengan timer + timeout 25 detik */
+function load(force){
+  const n = $('#net'); n.textContent = 'Memuat…'; n.className = 'net';
+  if(!cfg.u || !cfg.t){ ready(demoData(), true); return }
+
+  const t0 = Date.now();
+  const tick = setInterval(()=>{
+    n.textContent = 'Memuat… ' + Math.round((Date.now()-t0)/1000) + 's';
+  }, 500);
+  const ctrl = new AbortController();
+  const kill = setTimeout(()=>ctrl.abort(), 25000);
+
+  const url = cfg.u + (cfg.u.includes('?')?'&':'?') + 'api=1&token=' + encodeURIComponent(cfg.t) + (force?'&force=1':'');
+  fetch(url, { signal: ctrl.signal })
+    .then(async r => {
+      const raw = await r.text();
+      let d;
+      try { d = JSON.parse(raw); }
+      catch (_) { throw new Error('Respons bukan JSON. Periksa URL deployment /exec, akses Web App, dan apakah Google meminta login.'); }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return d;
+    })
+    .then(d => { if(d.error) throw new Error(d.error); if(!d.stores || !d.events) throw new Error('Format data dari Apps Script tidak sesuai.'); ready(d, false); })
+    .catch(x => fail(x.name === 'AbortError' ? 'Timeout 25s — server tidak menjawab' : (x.message || String(x))))
+    .finally(()=>{ clearInterval(tick); clearTimeout(kill); });
+}
+
+/* inisialisasi input dari cfg */
+$('#su').value = cfg.u;
+$('#st').value = cfg.t;
+
+$('#sb').onclick = () => {
+  cfg.u = $('#su').value.trim();
+  cfg.t = $('#st').value.trim();
+  if(!cfg.u || !cfg.t){ fail('URL dan token harus diisi.'); return }
+  ls.set('pi_url_v2', cfg.u); ls.set('pi_tok_v2', cfg.t);
+  load(true);
+};
+
+$('#xf').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try { ready(parseWb(XLSX.read(await f.arrayBuffer(),{type:'array'})),false); $('#sub').textContent += ' • file: '+f.name }
+  catch(x){ fail(x.message || String(x)) }
+};
+
+/* Parser file Excel — sama dengan readSheet_() di Code.gs */
+function parseWb(wb){
+  const nm=wb.SheetNames.find(n=>/JADWAL PI GLOBAL/i.test(n));
+  if(!nm)throw new Error('Sheet "JADWAL PI GLOBAL" tidak ada di file.');
+  const v=XLSX.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:true,defval:'',blankrows:true}).map(r=>r.slice(0,30));
+  const up=x=>String(x==null?'':x).replace(/\s+/g,' ').trim().toUpperCase();
+  const tx=(r,i)=>i<0||r[i]==null?'':String(r[i]).trim();
+  const nu=(r,i)=>i<0||typeof r[i]!=='number'?null:r[i];
+  const dt=x=>{if(typeof x==='number'&&x>20000)return new Date(Math.round((x-25569)*864e5)).toISOString().slice(0,10);
+    const m=String(x||'').match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);return m?m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2):''};
+  const h=v.findIndex((r,i)=>i<80&&r.map(up).includes('KDTK')&&r.some(c=>up(c).indexOf('NAMA TOKO')===0));
+  if(h<0)throw new Error('Header "KDTK" dan "NAMA TOKO" tidak ditemukan.');
+  const H=v[h].map(up),f=re=>H.findIndex(c=>re.test(c));
+  const C={kode:f(/^KDTK$/),nama:f(/^NAMA TOKO/),area:f(/^AREA/),aspv:f(/^ASPV/),am:f(/^AM$/),team:f(/^TEAM$/),stok:f(/^STOK \d/),real:f(/^REALISASI PI/),
+    sis:f(/^STOK SISTEM/),fis:f(/^STOK FISIK/),sel:f(/^SELISIH/),kirim:f(/^TANGGAL PENGIRIMAN/),ket:f(/^KETERANGAN/),jam:f(/^JAM/),akt:f(/^STATUS TOKO/),bud:f(/^BUTUH BUDGET/)};
+  const rounds=[];H.forEach((c,i)=>{const m=c.match(/^JADWAL PI GLOBAL\s*(\d+)/);if(m)rounds.push({i,n:+m[1]})});
+  if(C.nama<0||!rounds.length)throw new Error('Kolom "NAMA TOKO" / "JADWAL PI GLOBAL" tidak ditemukan.');
+  const stores=[],events=[];let st=false,end=v.length;
+  for(let r=h+1;r<v.length;r++){const row=v[r],nama=tx(row,C.nama),kode=tx(row,C.kode);
+    if(!nama&&!kode){if(st){end=r;break}continue}
+    st=true;if(!kode)continue;
+    let jm=C.jam>-1?row[C.jam]:'';if(typeof jm==='number'&&jm<1){const mn=Math.round(jm*1440);jm=('0'+Math.floor(mn/60)).slice(-2)+':'+('0'+mn%60).slice(-2)}else jm=String(jm||'').trim();
+    const idx=stores.length;
+    stores.push({kode,nama,area:tx(row,C.area),aspv:tx(row,C.aspv),am:tx(row,C.am),team:tx(row,C.team),stok:nu(row,C.stok),real:dt(row[C.real]),
+      sis:nu(row,C.sis),fis:nu(row,C.fis),sel:nu(row,C.sel),kirim:dt(row[C.kirim]),ket:tx(row,C.ket),jam:jm,
+      aktif:!/^(TIDAK|NON|NO\b|N$|TUTUP|CLOSE|X$|0$)/.test(up(tx(row,C.akt))),budget:/^(YA|Y|YES|1|TRUE|BUTUH|ADA)/.test(up(tx(row,C.bud)))});
+    rounds.forEach(o=>{const d=dt(row[o.i]);if(d)events.push({s:idx,n:o.n,d})})}
+  const teams={};let rh=-1;for(let r=end;r<v.length;r++)if(up(v[r][1])==='JABATAN'){rh=r;break}
+  if(rh>-1){const mem={2:[],3:[]};let r=rh+1;
+    for(;r<v.length;r++){const row=v[r];if(!tx(row,1)&&!tx(row,2)&&!tx(row,3))break;const role=tx(row,1);if(!role)continue;
+      [2,3].forEach(c=>{const n=tx(row,c);if(n&&up(n)!=='VACANT')mem[c].push({role,name:n})})}
+    for(let k=r;k<Math.min(r+12,v.length);k++){const code=up(v[k][2]),lb=up(v[k][3]);if(!/^(ZAE|ISN|GBG)$/.test(code))continue;
+      teams[code]={label:lb,members:lb==='TIM PI 01'?mem[2]:lb==='TIM PI 02'?mem[3]:mem[2].concat(mem[3])}}}
+  return{stores,events,teams,meta:{jam:'22:00',overdue:14,stokLabel:C.stok>-1?String(v[h][C.stok]).trim():'Stok',
+    updated:new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})}}}
+function setTab(t){cur.tab=t;$('#vj').hidden=t!=='j';$('#vd').hidden=t!=='d';$('#n1').className=t==='j'?'on':'';$('#n2').className=t==='d'?'on':'';if(D)render()}
+
+$('#fs').onchange=e=>{cur.store=e.target.value;render()};
+$('#fm').onchange=e=>{cur.month=e.target.value;render()};
+$('#ft').onchange=e=>{cur.team=e.target.value;render()};
+$('#fa').onchange=e=>{cur.akt=e.target.value;render()};
+$('#fb').onchange=e=>{cur.bud=e.target.value;render()};
+$('#q').oninput=e=>{cur.q=e.target.value;render()};
+$('#pv').onclick=()=>{cur.base=add(cur.base,-7);cur.sel=cur.base;render()};
+$('#nx').onclick=()=>{cur.base=add(cur.base,7);cur.sel=cur.base;render()};
+$('#all').onclick=e=>{e.preventDefault();setTab('d')};
+$('#n1').onclick=()=>setTab('j');$('#n2').onclick=()=>setTab('d');
+
+/* ⭐ FIX: tombol refresh TIDAK lagi memaksa bypass cache */
+$('#rf').onclick = () => {
+  if(confirm('Muat ulang dari spreadsheet?\n(Lebih lambat ±5–15 detik)\n\nOK = paksa baca sheet\nCancel = pakai cache (instan)')) load(true);
+  else load(false);
+};
+
+/* data contoh (hanya bila belum ada URL/token) */
+function demoData(){
+  const n=['BOS01-TAMBUN','BOS03-CIBINONG','BOS04-T. YASMIN','BOS86-CILEDUG CIREBON','BOS41-JOGLO','BOS21-CIBUBUR'],tm=['ISN','ZAE','ZAE','ISN','ISN','GBG'];
+  const stores=n.map((x,i)=>({kode:x.split('-')[0],nama:x,area:'Area '+(i+1),aspv:'ASPV '+(i+1),am:'AM '+(i%2+1),team:tm[i],stok:5e8+i*3e7,
+    real:i===0?add(TODAY,-2):'',sis:i===0?512000000:null,fis:i===0?505500000:null,sel:i===0?-6500000:null,kirim:'',ket:'',jam:'',aktif:i!==5,budget:i===3||i===4}));
+  const events=n.map((x,i)=>({s:i,n:3,d:add(TODAY,i-2)}));events.push({s:0,n:2,d:add(TODAY,-120)});
+  const mem=[{role:'Leader',name:'Leader Contoh'},{role:'Staff',name:'Staff Contoh'}];
+  return{stores,events,teams:{ISN:{label:'TIM PI 02',members:mem},ZAE:{label:'TIM PI 01',members:mem},GBG:{label:'GABUNG',members:mem}},
+    meta:{jam:'22:00',overdue:14,stokLabel:'STOK',updated:'data contoh'}}}
+load(false);
+</script>
+</body></html>

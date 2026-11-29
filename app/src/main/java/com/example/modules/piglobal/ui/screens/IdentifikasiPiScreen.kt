@@ -6,22 +6,31 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.ui.zIndex
@@ -29,7 +38,9 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -37,7 +48,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,12 +57,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -62,11 +67,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.modules.piglobal.data.model.IdentifikasiRecord
@@ -81,7 +88,15 @@ import com.example.modules.piglobal.ui.components.SelisihBox
 import com.example.modules.piglobal.ui.components.StoreDropdownField
 import com.example.modules.piglobal.ui.theme.*
 import com.example.modules.piglobal.util.PiConstants
-import com.example.modules.piglobal.util.ThousandsSeparatorVisualTransformation
+import com.example.modules.piglobal.util.NumericOutlinedTextField
+import com.example.ui.theme.HubAdaptiveNavItem
+import com.example.ui.theme.HubAdaptiveNavigationBar
+import com.example.ui.theme.HubAdaptiveTopBar
+import com.example.ui.theme.HubResponsivePair
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.minActionHeight
+import com.example.ui.theme.pdaFormFieldOrder
+import com.example.ui.theme.pdaScannerEnter
 
 val SUMBER_PRESETS = listOf(
     "Kepala Toko",
@@ -92,7 +107,6 @@ val SUMBER_PRESETS = listOf(
     "Cek Rutin PI"
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IdentifikasiPiScreen(
     viewModel: PiGlobalViewModel,
@@ -103,10 +117,20 @@ fun IdentifikasiPiScreen(
     var showSettingsDialog by remember { mutableStateOf(false) }
     val allIdentifikasiList by viewModel.allIdentifikasi.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
+    val schedulePrefill by viewModel.identifikasiSchedulePrefill.collectAsState()
+
+    androidx.compose.runtime.LaunchedEffect(schedulePrefill) {
+        if (schedulePrefill != null) {
+            selectedSubTab = 0
+        }
+    }
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            HubAdaptiveTopBar(
+                title = "Identifikasi Hasil PI",
+                subtitle = "Identifikasi, Riwayat & Rekap Temuan SKU",
+                containerColor = Color(0xFF1546B5),
                 navigationIcon = {
                     IconButton(
                         onClick = onOpenDrawer,
@@ -115,22 +139,10 @@ fun IdentifikasiPiScreen(
                         Icon(Icons.Default.Menu, contentDescription = "Buka Menu", tint = Color.White)
                     }
                 },
-                title = {
-                    Column {
-                        Text(
-                            "Identifikasi Hasil PI",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.5.sp,
-                            color = Color.White
-                        )
-                        Text(
-                            "Identifikasi, Riwayat & Rekap Temuan SKU",
-                            fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.85f)
-                        )
-                    }
-                },
                 actions = {
+                    IconButton(onClick = onNavigateHome) {
+                        Icon(Icons.Default.Home, contentDescription = "Beranda", tint = Color.White)
+                    }
                     IconButton(
                         onClick = { viewModel.refreshIdentifikasiFromRemote() },
                         enabled = !isSyncing
@@ -148,41 +160,44 @@ fun IdentifikasiPiScreen(
                     IconButton(onClick = { showSettingsDialog = true }) {
                         Icon(Icons.Default.Settings, contentDescription = "Pengaturan", tint = Color.White)
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF7C3AED)
+                }
+            )
+        },
+        bottomBar = {
+            HubAdaptiveNavigationBar(
+                modifier = Modifier.testTag("identifikasi_pi_bottom_nav"),
+                items = listOf(
+                    HubAdaptiveNavItem(
+                        label = "Input Temuan",
+                        icon = if (selectedSubTab == 0) Icons.Filled.EditNote else Icons.Outlined.EditNote,
+                        selected = selectedSubTab == 0,
+                        testTag = "nav_identifikasi_input",
+                        onClick = { selectedSubTab = 0 }
+                    ),
+                    HubAdaptiveNavItem(
+                        label = "Riwayat (${allIdentifikasiList.size})",
+                        icon = if (selectedSubTab == 1) Icons.Filled.History else Icons.Outlined.History,
+                        selected = selectedSubTab == 1,
+                        testTag = "nav_identifikasi_riwayat",
+                        onClick = { selectedSubTab = 1 }
+                    ),
+                    HubAdaptiveNavItem(
+                        label = "Rekap Temuan",
+                        icon = if (selectedSubTab == 2) Icons.Filled.Assessment else Icons.Outlined.Assessment,
+                        selected = selectedSubTab == 2,
+                        testTag = "nav_identifikasi_rekap",
+                        onClick = { selectedSubTab = 2 }
+                    )
                 )
             )
         }
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(Color(0xFFF1F5F9))
+                .background(Slate50)
         ) {
-            TabRow(
-                selectedTabIndex = selectedSubTab,
-                containerColor = Color.White,
-                contentColor = BrandBlue
-            ) {
-                Tab(
-                    selected = selectedSubTab == 0,
-                    onClick = { selectedSubTab = 0 },
-                    text = { Text("Input Temuan SKU", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
-                )
-                Tab(
-                    selected = selectedSubTab == 1,
-                    onClick = { selectedSubTab = 1 },
-                    text = { Text("Riwayat (${allIdentifikasiList.size})", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
-                )
-                Tab(
-                    selected = selectedSubTab == 2,
-                    onClick = { selectedSubTab = 2 },
-                    text = { Text("Rekap Temuan", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
-                )
-            }
-
             when (selectedSubTab) {
                 0 -> IdentifikasiInputContent(viewModel = viewModel)
                 1 -> RiwayatScreen(viewModel = viewModel)
@@ -199,6 +214,7 @@ fun IdentifikasiPiScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun IdentifikasiInputContent(viewModel: PiGlobalViewModel) {
     var timestamp by remember { mutableStateOf(PiConstants.nowTimestamp()) }
@@ -211,24 +227,52 @@ fun IdentifikasiInputContent(viewModel: PiGlobalViewModel) {
     val storesList by viewModel.stores.collectAsState()
     val recentItems by viewModel.recentIdentifikasi.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
+    val schedulePrefill by viewModel.identifikasiSchedulePrefill.collectAsState()
 
+    androidx.compose.runtime.LaunchedEffect(schedulePrefill, storesList) {
+        val req = schedulePrefill ?: return@LaunchedEffect
+        val matchedStore = storesList.find {
+            it.nama.equals(req.storeName, ignoreCase = true) ||
+                com.example.modules.jadwalpi.data.model.StoreMatchUtils.isSameStore(
+                    "", req.storeName, it.id, it.nama
+                )
+        }
+        selectedToko = matchedStore?.nama ?: req.storeName
+        if (req.tim.isNotBlank()) {
+            selectedTim = req.tim
+        }
+        if (req.dateIso.length >= 10) {
+            val timePart = PiConstants.nowTimestamp().substringAfter(" ", "09:00:00")
+            timestamp = "${req.dateIso.take(10)} $timePart"
+        }
+        viewModel.consumeIdentifikasiSchedulePrefill()
+    }
+
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
     var showSumberMenu by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .imePadding(),
+        contentPadding = PaddingValues(
+            start = spec.screenPadding,
+            end = spec.screenPadding,
+            top = spec.itemSpacing,
+            bottom = if (spec.isCompactPda) 140.dp else 220.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(spec.itemSpacing)
     ) {
         // Form Header Card
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = SlateCardBg),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(spec.cardPadding)) {
                     SectionHeader(title = "Form Identifikasi Temuan PI", subtitle = "Input Temuan SKU")
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -237,49 +281,54 @@ fun IdentifikasiInputContent(viewModel: PiGlobalViewModel) {
                         value = timestamp,
                         onValueChange = { timestamp = it },
                         label = { Text("Timestamp (Waktu)") },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pdaFormFieldOrder(focusManager),
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = BrandBlue,
                             unfocusedBorderColor = Slate200
                         )
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(spec.itemSpacing))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            GenericDropdownField(
-                                label = "TIM PI *",
-                                options = PiConstants.TIM_LIST,
-                                selectedOption = selectedTim,
-                                onOptionSelected = { selectedTim = it },
-                                placeholder = "Pilih TIM…"
-                            )
+                    HubResponsivePair(
+                        horizontalSpacing = 10.dp,
+                        verticalSpacing = 8.dp,
+                        first = { m ->
+                            Box(modifier = m) {
+                                GenericDropdownField(
+                                    label = "TIM PI *",
+                                    options = PiConstants.TIM_LIST,
+                                    selectedOption = selectedTim,
+                                    onOptionSelected = { selectedTim = it },
+                                    placeholder = "Pilih TIM…"
+                                )
+                            }
+                        },
+                        second = { m ->
+                            Box(modifier = m) {
+                                GenericDropdownField(
+                                    label = "PIC PI *",
+                                    options = PiConstants.PIC_LIST,
+                                    selectedOption = selectedPic,
+                                    onOptionSelected = { selectedPic = it },
+                                    placeholder = "Pilih PIC…"
+                                )
+                            }
                         }
+                    )
 
-                        Box(modifier = Modifier.weight(1f)) {
-                            GenericDropdownField(
-                                label = "PIC PI *",
-                                options = PiConstants.PIC_LIST,
-                                selectedOption = selectedPic,
-                                onOptionSelected = { selectedPic = it },
-                                placeholder = "Pilih PIC…"
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(spec.itemSpacing))
 
                     // Store Selector - strictly from spreadsheet
                     if (storesList.isEmpty()) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFFEF3C7),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFDE68A)),
+                            color = com.example.ui.theme.HubStatusWarningBg,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, StatusAmber.copy(alpha = 0.45f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -290,21 +339,30 @@ fun IdentifikasiInputContent(viewModel: PiGlobalViewModel) {
                                 Text(
                                     text = "Belum ada master toko dari spreadsheet.",
                                     fontSize = 12.sp,
-                                    color = Color(0xFF92400E),
-                                    modifier = Modifier.weight(1f)
+                                    color = StatusAmber,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp)
                                 )
                                 Button(
                                     onClick = { viewModel.fetchStoresFromSpreadsheet() },
                                     colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
-                                    shape = RoundedCornerShape(8.dp)
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.minActionHeight()
                                 ) {
-                                    Text("Tarik Toko", fontSize = 11.5.sp)
+                                    Text("Tarik Toko", fontSize = 11.5.sp, maxLines = 1, softWrap = false)
                                 }
                             }
                         }
                     } else {
                         val currentStore = remember(selectedToko, storesList) {
                             storesList.find { it.nama == selectedToko }
+                                ?: selectedToko.takeIf { it.isNotBlank() }?.let {
+                                    StoreItem(
+                                        id = com.example.modules.jadwalpi.data.model.StoreMatchUtils.extractCode(it),
+                                        nama = it
+                                    )
+                                }
                         }
                         StoreDropdownField(
                             stores = storesList,
@@ -315,7 +373,7 @@ fun IdentifikasiInputContent(viewModel: PiGlobalViewModel) {
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(spec.itemSpacing))
 
                     // Sumber Informasi with preset options & custom text
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -331,8 +389,11 @@ fun IdentifikasiInputContent(viewModel: PiGlobalViewModel) {
                                     modifier = Modifier.clickable { showSumberMenu = true }
                                 )
                             },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .pdaFormFieldOrder(focusManager),
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = BrandBlue,
                                 unfocusedBorderColor = Slate200
@@ -358,23 +419,26 @@ fun IdentifikasiInputContent(viewModel: PiGlobalViewModel) {
 
                     // Preset chips below field
                     Spacer(modifier = Modifier.height(6.dp))
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         listOf("Kepala Toko", "Wakil Kepala Toko", "SPV Area").forEach { preset ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = BrandBlue.copy(alpha = 0.08f),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, BrandBlue.copy(alpha = 0.25f)),
+                                color = BrandBlueAccent.copy(alpha = 0.12f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, BrandBlueAccent.copy(alpha = 0.3f)),
                                 modifier = Modifier.clickable { sumberInformasi = preset }
                             ) {
                                 Text(
                                     text = preset,
                                     fontSize = 10.5.sp,
-                                    color = BrandBlue,
+                                    color = BrandBlueAccent,
                                     fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -385,10 +449,9 @@ fun IdentifikasiInputContent(viewModel: PiGlobalViewModel) {
 
         // SKU Item Header
         item {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = "Daftar Baris SKU (${skuRows.size})",
@@ -398,30 +461,49 @@ fun IdentifikasiInputContent(viewModel: PiGlobalViewModel) {
                     )
                 )
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(
-                        onClick = { viewModel.fetchMasterSkusFromSpreadsheet() },
-                        enabled = !isSyncing,
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Tarik Master SKU", fontSize = 11.5.sp)
+                HubResponsivePair(
+                    horizontalSpacing = 8.dp,
+                    verticalSpacing = 8.dp,
+                    first = { m ->
+                        OutlinedButton(
+                            onClick = { viewModel.fetchMasterSkusFromSpreadsheet() },
+                            enabled = !isSyncing,
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = m.minActionHeight()
+                        ) {
+                            Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "Tarik Master SKU",
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    second = { m ->
+                        Button(
+                            onClick = { viewModel.addSkuRow() },
+                            colors = ButtonDefaults.buttonColors(containerColor = BrandTeal),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = m.minActionHeight()
+                        ) {
+                            Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "Tambah Baris",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-
-                    Button(
-                        onClick = { viewModel.addSkuRow() },
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandTeal),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Tambah Baris", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+                )
             }
         }
 
@@ -439,68 +521,94 @@ fun IdentifikasiInputContent(viewModel: PiGlobalViewModel) {
             )
         }
 
+        // Tombol Tambah Baris di Bawah List SKU (Sesuai permintaan agar tidak perlu scroll ke atas)
+        item {
+            Button(
+                onClick = { viewModel.addSkuRow() },
+                colors = ButtonDefaults.buttonColors(containerColor = BrandTeal),
+                shape = RoundedCornerShape(10.dp),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "+ Tambah Baris SKU (${skuRows.size + 1})",
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
         // Action Buttons: Save & Reset
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = SlateCardBg),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Slate200)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            viewModel.resetSkuRows()
-                            timestamp = PiConstants.nowTimestamp()
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(imageVector = Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Reset Form", fontSize = 13.sp)
-                    }
-
-                    Button(
-                        onClick = {
-                            viewModel.saveIdentifikasiBatch(
-                                timestamp = timestamp,
-                                tim = selectedTim,
-                                pic = selectedPic,
-                                toko = selectedToko,
-                                sumber = sumberInformasi
-                            )
-                        },
-                        enabled = !isSyncing && selectedTim.isNotBlank() && selectedPic.isNotBlank() && selectedToko.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
-                        modifier = Modifier.weight(1.5f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        if (isSyncing) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                        } else {
-                            Icon(imageVector = Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Simpan Rekaman", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                HubResponsivePair(
+                    modifier = Modifier.padding(spec.cardPadding),
+                    horizontalSpacing = 10.dp,
+                    verticalSpacing = 8.dp,
+                    firstWeight = 1f,
+                    secondWeight = 1.4f,
+                    first = { m ->
+                        OutlinedButton(
+                            onClick = {
+                                viewModel.resetSkuRows()
+                                timestamp = PiConstants.nowTimestamp()
+                            },
+                            modifier = m.minActionHeight(),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Reset Form", fontSize = 12.5.sp, maxLines = 1, softWrap = false)
+                        }
+                    },
+                    second = { m ->
+                        Button(
+                            onClick = {
+                                viewModel.saveIdentifikasiBatch(
+                                    timestamp = timestamp,
+                                    tim = selectedTim,
+                                    pic = selectedPic,
+                                    toko = selectedToko,
+                                    sumber = sumberInformasi
+                                )
+                            },
+                            enabled = !isSyncing && selectedTim.isNotBlank() && selectedPic.isNotBlank() && selectedToko.isNotBlank(),
+                            colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
+                            modifier = m.minActionHeight(),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                        ) {
+                            if (isSyncing) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                            } else {
+                                Icon(imageVector = Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Simpan Rekaman", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1, softWrap = false)
+                            }
                         }
                     }
-                }
+                )
             }
         }
 
         // 5 Data Terakhir Card
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = SlateCardBg),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(spec.cardPadding)) {
                     SectionHeader(title = "5 Data Terakhir Disimpan")
 
                     if (recentItems.isEmpty()) {
@@ -534,6 +642,8 @@ fun SkuRowCard(
     onRemove: () -> Unit,
     canRemove: Boolean
 ) {
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
     var showSuggestions by remember { mutableStateOf(false) }
     var activeSearchField by remember { mutableStateOf("sku") } // "sku" or "nama"
 
@@ -549,25 +659,37 @@ fun SkuRowCard(
         showSuggestions = false
     }
 
+    val handleSkuScannerSubmit: () -> Unit = {
+        val exactOrFirst = row.suggestions.firstOrNull {
+            it.sku.equals(row.sku.trim(), ignoreCase = true)
+        } ?: row.suggestions.firstOrNull()
+        if (exactOrFirst != null) {
+            selectSuggestion(exactOrFirst)
+        } else {
+            showSuggestions = false
+        }
+        focusManager.moveFocus(FocusDirection.Next)
+    }
+
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
+        colors = CardDefaults.cardColors(containerColor = Slate100),
         shape = RoundedCornerShape(12.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(spec.cardPadding)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    color = BrandBlue.copy(alpha = 0.1f),
+                    color = BrandBlueAccent.copy(alpha = 0.14f),
                     shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
                         text = "Baris #$index",
-                        color = BrandBlue,
+                        color = BrandBlueAccent,
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.5.sp,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -575,15 +697,15 @@ fun SkuRowCard(
                 }
 
                 if (canRemove) {
-                    IconButton(onClick = onRemove, modifier = Modifier.size(28.dp)) {
+                    IconButton(onClick = onRemove, modifier = Modifier.size(44.dp)) {
                         Icon(imageVector = Icons.Default.Delete, contentDescription = "Hapus", tint = StatusRed, modifier = Modifier.size(18.dp))
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // SKU Search Field with live Master Data lookup
+            // SKU Search Field with live Master Data lookup + Hardware Barcode Scanner Enter
             Box(modifier = Modifier.fillMaxWidth().zIndex(if (showSuggestions && activeSearchField == "sku") 10f else 1f)) {
                 OutlinedTextField(
                     value = row.sku,
@@ -593,8 +715,8 @@ fun SkuRowCard(
                         showSuggestions = true
                         onQueryChange(input)
                     },
-                    label = { Text("SKU *") },
-                    placeholder = { Text("Ketik kode SKU / nama barang…") },
+                    label = { Text("SKU / Barcode *") },
+                    placeholder = { Text("Scan barcode / ketik SKU…") },
                     trailingIcon = {
                         if (row.sku.isNotEmpty()) {
                             IconButton(onClick = {
@@ -605,8 +727,12 @@ fun SkuRowCard(
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaScannerEnter(onEnter = handleSkuScannerSubmit),
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { handleSkuScannerSubmit() }),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = BrandBlue,
                         unfocusedBorderColor = Slate200
@@ -617,8 +743,8 @@ fun SkuRowCard(
                 if (showSuggestions && activeSearchField == "sku" && row.suggestions.isNotEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = Color.White,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, BrandBlue.copy(alpha = 0.5f)),
+                        color = SlateCardBg,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, BrandBlueAccent.copy(alpha = 0.5f)),
                         shadowElevation = 8.dp,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -636,7 +762,7 @@ fun SkuRowCard(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(item.sku, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = BrandBlue)
+                                        Text(item.sku, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = BrandBlueAccent)
                                         Text(item.nama, fontSize = 11.sp, color = Slate700)
                                     }
                                     if (item.harga > 0) {
@@ -679,8 +805,11 @@ fun SkuRowCard(
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager),
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = BrandBlue,
                         unfocusedBorderColor = Slate200
@@ -691,8 +820,8 @@ fun SkuRowCard(
                 if (showSuggestions && activeSearchField == "nama" && row.suggestions.isNotEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = Color.White,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, BrandBlue.copy(alpha = 0.5f)),
+                        color = SlateCardBg,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, BrandBlueAccent.copy(alpha = 0.5f)),
                         shadowElevation = 8.dp,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -710,8 +839,8 @@ fun SkuRowCard(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(item.nama, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = BrandNavy)
-                                        Text("SKU: ${item.sku}", fontSize = 11.sp, color = BrandBlue)
+                                        Text(item.nama, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = Slate900)
+                                        Text("SKU: ${item.sku}", fontSize = 11.sp, color = BrandBlueAccent)
                                     }
                                     if (item.harga > 0) {
                                         Text(
@@ -732,70 +861,63 @@ fun SkuRowCard(
             Spacer(modifier = Modifier.height(10.dp))
 
             // Qty Sistem & Qty Fisik - clean input without leading 0 bug
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedTextField(
-                    value = row.qtySistem,
-                    onValueChange = { input ->
-                        val clean = input.filter { it.isDigit() }
-                        val res = if (clean.startsWith("0") && clean.length > 1) clean.trimStart('0') else clean
-                        onUpdate { it.copy(qtySistem = res) }
-                    },
-                    label = { Text("Qty Sistem *") },
-                    placeholder = { Text("0") },
-                    visualTransformation = ThousandsSeparatorVisualTransformation(','),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = BrandBlue,
-                        unfocusedBorderColor = Slate200
+            HubResponsivePair(
+                horizontalSpacing = 10.dp,
+                verticalSpacing = 8.dp,
+                first = { m ->
+                    NumericOutlinedTextField(
+                        value = row.qtySistem,
+                        onValueChange = { res -> onUpdate { it.copy(qtySistem = res) } },
+                        separator = ',',
+                        label = { Text("Qty Sistem *") },
+                        placeholder = { Text("0") },
+                        modifier = m,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = BrandBlue,
+                            unfocusedBorderColor = Slate200
+                        )
                     )
-                )
-
-                OutlinedTextField(
-                    value = row.qtyFisik,
-                    onValueChange = { input ->
-                        val clean = input.filter { it.isDigit() }
-                        val res = if (clean.startsWith("0") && clean.length > 1) clean.trimStart('0') else clean
-                        onUpdate { it.copy(qtyFisik = res) }
-                    },
-                    label = { Text("Qty Fisik *") },
-                    placeholder = { Text("0") },
-                    visualTransformation = ThousandsSeparatorVisualTransformation(','),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = BrandBlue,
-                        unfocusedBorderColor = Slate200
+                },
+                second = { m ->
+                    NumericOutlinedTextField(
+                        value = row.qtyFisik,
+                        onValueChange = { res -> onUpdate { it.copy(qtyFisik = res) } },
+                        separator = ',',
+                        label = { Text("Qty Fisik *") },
+                        placeholder = { Text("0") },
+                        imeAction = ImeAction.Done,
+                        modifier = m,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = BrandBlue,
+                            unfocusedBorderColor = Slate200
+                        )
                     )
-                )
-            }
+                }
+            )
 
             Spacer(modifier = Modifier.height(10.dp))
 
             // Selisih Display row: Qty & Rp
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SelisihBox(
-                    label = "Selisih Qty",
-                    value = row.selisihQty,
-                    isCurrency = false,
-                    modifier = Modifier.weight(1f)
-                )
-
-                SelisihBox(
-                    label = "Selisih Rp",
-                    value = row.selisihRp,
-                    isCurrency = true,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            HubResponsivePair(
+                horizontalSpacing = 10.dp,
+                verticalSpacing = 8.dp,
+                first = { m ->
+                    SelisihBox(
+                        label = "Selisih Qty",
+                        value = row.selisihQty,
+                        isCurrency = false,
+                        modifier = m
+                    )
+                },
+                second = { m ->
+                    SelisihBox(
+                        label = "Selisih Rp",
+                        value = row.selisihRp,
+                        isCurrency = true,
+                        modifier = m
+                    )
+                }
+            )
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -834,7 +956,7 @@ fun SkuRowCard(
                         DropdownMenuItem(
                             text = {
                                 if (k == "＋ Lainnya…") {
-                                    Text(k, color = BrandBlue, fontWeight = FontWeight.Bold)
+                                    Text(k, color = BrandBlueAccent, fontWeight = FontWeight.Bold)
                                 } else {
                                     KriteriaBadge(kriteria = k)
                                 }
@@ -859,8 +981,11 @@ fun SkuRowCard(
                     value = row.customKriteria,
                     onValueChange = { input -> onUpdate { it.copy(customKriteria = input) } },
                     label = { Text("Ketik Kriteria Baru *") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager),
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = BrandBlue,
                         unfocusedBorderColor = Slate200
@@ -876,7 +1001,9 @@ fun SkuRowCard(
                 onValueChange = { input -> onUpdate { it.copy(keterangan = input) } },
                 label = { Text("Keterangan Tambahan") },
                 placeholder = { Text("Catatan temuan / investigasi…") },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pdaFormFieldOrder(focusManager, moveNextOnEnter = false),
                 singleLine = false,
                 maxLines = 2,
                 colors = OutlinedTextFieldDefaults.colors(
@@ -888,24 +1015,29 @@ fun SkuRowCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RecentItemRow(item: IdentifikasiRecord) {
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = Color(0xFFF8FAFC),
+        color = Slate100,
         border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "${item.toko} · ${item.sku}",
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.5.sp,
-                    color = Slate900
+                    color = Slate900,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
                 )
                 KriteriaBadge(kriteria = item.kriteria)
             }
@@ -916,9 +1048,10 @@ fun RecentItemRow(item: IdentifikasiRecord) {
                 color = Slate700
             )
             Spacer(modifier = Modifier.height(4.dp))
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     "Sistem: ${item.qtySistem} | Fisik: ${item.qtyFisik}",

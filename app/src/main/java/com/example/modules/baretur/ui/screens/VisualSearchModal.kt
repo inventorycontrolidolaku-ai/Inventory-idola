@@ -32,13 +32,18 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -86,9 +91,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -103,6 +110,22 @@ import com.example.modules.baretur.util.VisualMatchResult
 import com.example.modules.baretur.util.VisualSearchAnalysis
 import com.example.modules.baretur.util.VisualSearchEngine
 import com.example.modules.baretur.util.VisualSearchParameters
+import com.example.ui.theme.HubCanvasBg
+import com.example.ui.theme.HubCardBorder
+import com.example.ui.theme.HubInkMuted
+import com.example.ui.theme.HubInkPrimary
+import com.example.ui.theme.HubResponsivePair
+import com.example.ui.theme.HubStatusSuccess
+import com.example.ui.theme.HubStatusSuccessBg
+import com.example.ui.theme.HubStatusWarning
+import com.example.ui.theme.HubStatusWarningBg
+import com.example.ui.theme.HubSubtleBg
+import com.example.ui.theme.HubSurfaceColor
+import com.example.ui.theme.LocalHubDarkTheme
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.hubAdaptiveDialogWidth
+import com.example.ui.theme.minActionHeight
+import com.example.ui.theme.pdaScannerEnter
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -114,7 +137,10 @@ fun VisualSearchModal(
     onCompareSideBySide: (Bitmap, VisualMatchResult) -> Unit
 ) {
     val context = LocalContext.current
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
     val coroutineScope = rememberCoroutineScope()
+    val maxAnalyzeDim = if (spec.isLowRamDevice) 720 else 1024
 
     var userBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var isAnalyzing by remember { mutableStateOf(false) }
@@ -151,7 +177,7 @@ fun VisualSearchModal(
 
     // Coroutine to process image through ML Kit OCR + Barcode + AI + Retail Synonyms
     val runVisualSearch: (Bitmap) -> Unit = { rawBitmap ->
-        val scaled = VisualSearchEngine.scaleBitmapIfNeeded(rawBitmap, 1024)
+        val scaled = VisualSearchEngine.scaleBitmapIfNeeded(rawBitmap, maxAnalyzeDim)
         userBitmap = scaled
         isAnalyzing = true
         analysisResult = null
@@ -245,7 +271,7 @@ fun VisualSearchModal(
     ) { uri ->
         if (uri != null) {
             coroutineScope.launch {
-                val loadedBitmap = VisualSearchEngine.loadAndScaleBitmap(context, uri, 1024)
+                val loadedBitmap = VisualSearchEngine.loadAndScaleBitmap(context, uri, maxAnalyzeDim)
                 if (loadedBitmap != null) {
                     runVisualSearch(loadedBitmap)
                 } else {
@@ -271,13 +297,15 @@ fun VisualSearchModal(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val isDark = LocalHubDarkTheme.current
+        val tealAccent = if (isDark) Color(0xFF2DD4BF) else Color(0xFF0F766E)
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.96f)
-                .fillMaxHeight(0.94f)
+                .fillMaxWidth(if (spec.isNarrowWidth) 0.98f else 0.96f)
+                .fillMaxHeight(if (spec.isShortHeight) 0.97f else 0.94f)
                 .testTag("modal_visual_search"),
-            shape = RoundedCornerShape(20.dp),
-            color = Color.White,
+            shape = RoundedCornerShape(if (spec.isCompactPda) 14.dp else 20.dp),
+            color = HubSurfaceColor,
             tonalElevation = 6.dp
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -290,35 +318,44 @@ fun VisualSearchModal(
                                 listOf(Color(0xFF0D9488), Color(0xFF0F766E))
                             )
                         )
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(
+                            horizontal = if (spec.isCompactPda) 10.dp else 16.dp,
+                            vertical = if (spec.isCompactPda) 8.dp else 12.dp
+                        ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
                         shape = CircleShape,
                         color = Color.White.copy(alpha = 0.2f),
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(if (spec.isCompactPda) 28.dp else 34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(if (spec.isCompactPda) 15.dp else 18.dp))
                         }
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Pencarian Kemiripan Foto (AI)",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            color = Color.White
+                            fontSize = if (spec.isCompactPda) 13.5.sp else 15.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = "OCR Teks + Sinonim Retail + Filter Parameter",
-                            fontSize = 11.sp,
-                            color = Color(0xFFCCFBF1)
-                        )
+                        if (!spec.isNarrowWidth) {
+                            Text(
+                                text = "OCR Teks + Sinonim Retail + Filter Parameter",
+                                fontSize = 11.sp,
+                                color = Color(0xFFCCFBF1),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(Icons.Default.Close, contentDescription = "Tutup", tint = Color.White)
                     }
@@ -338,7 +375,7 @@ fun VisualSearchModal(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color(0xFFF8FAFC))
+                            .background(HubCanvasBg)
                     ) {
                         // User Captured Photo Summary Bar
                         CapturedPhotoHeader(
@@ -363,66 +400,67 @@ fun VisualSearchModal(
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                    .padding(horizontal = spec.screenPadding, vertical = 4.dp),
                                 shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
                                 elevation = CardDefaults.cardElevation(1.dp)
                             ) {
-                                Column(modifier = Modifier.padding(10.dp)) {
+                                Column(modifier = Modifier.padding(spec.cardPadding)) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .minActionHeight(40.dp)
                                             .clickable { isParamsExpanded = !isParamsExpanded },
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.Tune, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(16.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                            Icon(Icons.Default.Tune, contentDescription = null, tint = tealAccent, modifier = Modifier.size(16.dp))
                                             Spacer(Modifier.width(6.dp))
                                             Text(
-                                                "Sesuaikan Parameter Pencarian",
+                                                "Parameter Pencarian",
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.5.sp,
-                                                color = Color(0xFF0F766E)
+                                                color = tealAccent,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                         Text(
-                                            if (isParamsExpanded) "Sembunyikan ▲" else "Ubah Parameter ▼",
+                                            if (isParamsExpanded) "Tutup ▲" else "Ubah ▼",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF0D9488)
+                                            color = tealAccent
                                         )
                                     }
 
                                     AnimatedVisibility(visible = isParamsExpanded) {
-                                        Column(modifier = Modifier.padding(top = 10.dp)) {
-                                            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
+                                        Column(modifier = Modifier.padding(top = 8.dp)) {
+                                            HorizontalDivider(color = HubCardBorder, thickness = 1.dp)
                                             Spacer(Modifier.height(8.dp))
 
                                             // 1. Sensitivity Threshold Selector
-                                            Text("Tingkat Sensitivitas Kemiripan:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
+                                            Text("Tingkat Sensitivitas Kemiripan:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = HubInkPrimary)
                                             Spacer(Modifier.height(4.dp))
-                                            Row(
+                                            FlowRow(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
                                                 FilterChip(
                                                     selected = thresholdPercent == 20,
                                                     onClick = { thresholdPercent = 20 },
-                                                    label = { Text("Fleksibel (20%)", fontSize = 11.sp) },
-                                                    modifier = Modifier.weight(1f)
+                                                    label = { Text("Fleksibel (20%)", fontSize = 11.sp) }
                                                 )
                                                 FilterChip(
                                                     selected = thresholdPercent == 30,
                                                     onClick = { thresholdPercent = 30 },
-                                                    label = { Text("Standar (30%)", fontSize = 11.sp) },
-                                                    modifier = Modifier.weight(1f)
+                                                    label = { Text("Standar (30%)", fontSize = 11.sp) }
                                                 )
                                                 FilterChip(
                                                     selected = thresholdPercent == 65,
                                                     onClick = { thresholdPercent = 65 },
-                                                    label = { Text("Ketat (65%)", fontSize = 11.sp) },
-                                                    modifier = Modifier.weight(1f)
+                                                    label = { Text("Ketat (65%)", fontSize = 11.sp) }
                                                 )
                                             }
 
@@ -432,16 +470,23 @@ fun VisualSearchModal(
                                             OutlinedTextField(
                                                 value = manualFilterText,
                                                 onValueChange = { manualFilterText = it },
-                                                placeholder = { Text("Filter cepat nama / model (misal: Glock, Water Gun, 0012)...", fontSize = 11.5.sp) },
-                                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF0D9488)) },
+                                                placeholder = { Text("Filter nama / model (misal: Glock, 0012)...", fontSize = 11.5.sp) },
+                                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp), tint = tealAccent) },
                                                 trailingIcon = {
                                                     if (manualFilterText.isNotBlank()) {
-                                                        IconButton(onClick = { manualFilterText = "" }) {
+                                                        IconButton(
+                                                            onClick = { manualFilterText = "" },
+                                                            modifier = Modifier.size(44.dp)
+                                                        ) {
                                                             Icon(Icons.Default.Clear, contentDescription = "Hapus", modifier = Modifier.size(16.dp))
                                                         }
                                                     }
                                                 },
-                                                modifier = Modifier.fillMaxWidth(),
+                                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .pdaScannerEnter { focusManager.clearFocus() },
                                                 singleLine = true,
                                                 shape = RoundedCornerShape(8.dp)
                                             )
@@ -454,14 +499,14 @@ fun VisualSearchModal(
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Text("Kata Kunci Aktif (${activeKeywords.size}):", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
+                                                Text("Kata Kunci Aktif (${activeKeywords.size}):", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = HubInkPrimary)
                                                 TextButton(
                                                     onClick = { showAddKeywordDialog = true },
                                                     contentPadding = PaddingValues(0.dp)
                                                 ) {
-                                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color(0xFF0D9488))
+                                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp), tint = tealAccent)
                                                     Spacer(Modifier.width(2.dp))
-                                                    Text("Tambah Kata", fontSize = 11.sp, color = Color(0xFF0D9488), fontWeight = FontWeight.Bold)
+                                                    Text("Tambah Kata", fontSize = 11.sp, color = tealAccent, fontWeight = FontWeight.Bold)
                                                 }
                                             }
 
@@ -473,14 +518,14 @@ fun VisualSearchModal(
                                                 activeKeywords.forEach { kw ->
                                                     Surface(
                                                         shape = RoundedCornerShape(6.dp),
-                                                        color = Color(0xFFF0FDFA),
-                                                        border = BorderStroke(1.dp, Color(0xFF99F6E4))
+                                                        color = HubSubtleBg,
+                                                        border = BorderStroke(1.dp, tealAccent.copy(alpha = 0.45f))
                                                     ) {
                                                         Row(
                                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                                                             verticalAlignment = Alignment.CenterVertically
                                                         ) {
-                                                            Text(kw, fontSize = 10.5.sp, color = Color(0xFF0F766E), fontWeight = FontWeight.Medium)
+                                                            Text(kw, fontSize = 10.5.sp, color = tealAccent, fontWeight = FontWeight.Medium)
                                                             Spacer(Modifier.width(4.dp))
                                                             Icon(
                                                                 Icons.Default.Close,
@@ -490,7 +535,7 @@ fun VisualSearchModal(
                                                                     .clickable {
                                                                         activeKeywords = activeKeywords.filter { it != kw }
                                                                     },
-                                                                tint = Color(0xFF0D9488)
+                                                                tint = tealAccent
                                                             )
                                                         }
                                                     }
@@ -513,12 +558,12 @@ fun VisualSearchModal(
                                     "Ditemukan ${matchResults.size} Produk Serupa",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF1E293B)
+                                    color = HubInkPrimary
                                 )
                                 Text(
                                     "Ambang: $thresholdPercent%",
                                     fontSize = 11.sp,
-                                    color = Color.Gray
+                                    color = HubInkMuted
                                 )
                             }
 
@@ -526,39 +571,41 @@ fun VisualSearchModal(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(20.dp),
+                                        .padding(spec.screenPadding),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Card(
                                         shape = RoundedCornerShape(16.dp),
-                                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                                        colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
                                         elevation = CardDefaults.cardElevation(2.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(
-                                            modifier = Modifier.padding(20.dp),
+                                            modifier = Modifier.padding(spec.cardPadding),
                                             horizontalAlignment = Alignment.CenterHorizontally
                                         ) {
-                                            Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(44.dp))
+                                            Icon(Icons.Default.Search, contentDescription = null, tint = tealAccent, modifier = Modifier.size(40.dp))
                                             Spacer(Modifier.height(8.dp))
                                             Text(
                                                 "Tidak Ada Barang dengan Ambang $thresholdPercent%",
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 14.sp,
-                                                color = Color(0xFF1E293B)
+                                                fontSize = 13.5.sp,
+                                                color = HubInkPrimary,
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                             )
                                             Spacer(Modifier.height(6.dp))
                                             Text(
                                                 "Coba turunkan ambang kemiripan ke 'Fleksibel (20%)' atau tambahkan kata kunci manual seperti 'Glock', 'Water Gun', atau 'Pistol'.",
                                                 fontSize = 11.5.sp,
-                                                color = Color.Gray,
+                                                color = HubInkMuted,
                                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                             )
                                             Spacer(Modifier.height(12.dp))
                                             Button(
                                                 onClick = { thresholdPercent = 20 },
                                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488)),
-                                                shape = RoundedCornerShape(8.dp)
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.minActionHeight(42.dp)
                                             ) {
                                                 Text("Ubah ke Mode Fleksibel (20%)", fontSize = 12.sp)
                                             }
@@ -569,7 +616,7 @@ fun VisualSearchModal(
                                 LazyColumn(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = 12.dp),
+                                        .padding(horizontal = spec.screenPadding),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                     contentPadding = PaddingValues(top = 2.dp, bottom = 16.dp)
                                 ) {
@@ -592,15 +639,24 @@ fun VisualSearchModal(
 
     // Dialog Tambah Kata Kunci Manual
     if (showAddKeywordDialog) {
+        val addKwAction = {
+            val clean = newKeywordInput.trim().lowercase()
+            if (clean.isNotBlank()) {
+                activeKeywords = (activeKeywords + clean).distinct()
+                newKeywordInput = ""
+                showAddKeywordDialog = false
+            }
+        }
         AlertDialog(
             onDismissRequest = { showAddKeywordDialog = false },
+            modifier = Modifier.hubAdaptiveDialogWidth(),
             title = { Text("Tambah Kata Kunci Pencarian", fontWeight = FontWeight.Bold, fontSize = 15.sp) },
             text = {
                 Column {
                     Text(
                         "Masukkan kata kunci model/nama produk untuk menyesuaikan pencarian visual (contoh: Glock, 1911, Water Gun, Tembakan):",
                         fontSize = 12.sp,
-                        color = Color.Gray
+                        color = HubInkMuted
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
@@ -608,28 +664,29 @@ fun VisualSearchModal(
                         onValueChange = { newKeywordInput = it },
                         placeholder = { Text("Contoh: Glock", fontSize = 12.sp) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { addKwAction() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pdaScannerEnter { addKwAction() },
                         shape = RoundedCornerShape(8.dp)
                     )
                 }
             },
             confirmButton = {
                 Button(
-                    onClick = {
-                        val clean = newKeywordInput.trim().lowercase()
-                        if (clean.isNotBlank()) {
-                            activeKeywords = (activeKeywords + clean).distinct()
-                            newKeywordInput = ""
-                            showAddKeywordDialog = false
-                        }
-                    },
+                    onClick = addKwAction,
+                    modifier = Modifier.minActionHeight(42.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
                 ) {
                     Text("Tambahkan", fontSize = 12.sp)
                 }
             },
             dismissButton = {
-                OutlinedButton(onClick = { showAddKeywordDialog = false }) {
+                OutlinedButton(
+                    onClick = { showAddKeywordDialog = false },
+                    modifier = Modifier.minActionHeight(42.dp)
+                ) {
                     Text("Batal", fontSize = 12.sp)
                 }
             }
@@ -642,36 +699,40 @@ private fun VisualSearchCapturePrompt(
     onOpenCamera: () -> Unit,
     onOpenGallery: () -> Unit
 ) {
+    val isDark = LocalHubDarkTheme.current
+    val spec = LocalHubViewportSpec.current
+    val tealAccent = if (isDark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(20.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(spec.screenPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = if (spec.isShortHeight) Arrangement.Top else Arrangement.Center
     ) {
         Surface(
             shape = CircleShape,
-            color = Color(0xFFF0FDFA),
-            border = BorderStroke(2.dp, Color(0xFF99F6E4)),
-            modifier = Modifier.size(76.dp)
+            color = HubSubtleBg,
+            border = BorderStroke(2.dp, tealAccent.copy(alpha = 0.5f)),
+            modifier = Modifier.size(if (spec.isCompactPda) 58.dp else 76.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.Default.CameraAlt,
                     contentDescription = null,
-                    tint = Color(0xFF0D9488),
-                    modifier = Modifier.size(40.dp)
+                    tint = tealAccent,
+                    modifier = Modifier.size(if (spec.isCompactPda) 30.dp else 40.dp)
                 )
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (spec.isCompactPda) 10.dp else 14.dp))
 
         Text(
             text = "Cari Barang dari Foto Fisik",
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF0F172A)
+            color = HubInkPrimary
         )
 
         Spacer(Modifier.height(6.dp))
@@ -679,7 +740,7 @@ private fun VisualSearchCapturePrompt(
         Text(
             text = "Tidak tahu SKU atau nama resminya? Ambil foto barang atau upload dari galeri. Sistem akan mencocokkan kemiripan teks OCR, sinonim retail (Inggris/Indonesia), serta bentuk objek secara otomatis.",
             fontSize = 12.sp,
-            color = Color(0xFF64748B),
+            color = HubInkMuted,
             lineHeight = 17.sp,
             modifier = Modifier.padding(horizontal = 8.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -728,11 +789,11 @@ private fun VisualSearchCapturePrompt(
                 .height(50.dp)
                 .testTag("btn_pick_gallery"),
             shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.2.dp, Color(0xFF0D9488))
+            border = BorderStroke(1.2.dp, tealAccent)
         ) {
-            Icon(Icons.Default.Collections, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Collections, contentDescription = null, tint = tealAccent, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Pilih Foto dari Galeri Ponsel", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0D9488))
+            Text("Pilih Foto dari Galeri Ponsel", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tealAccent)
         }
 
         Spacer(Modifier.height(18.dp))
@@ -740,19 +801,19 @@ private fun VisualSearchCapturePrompt(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5F9))
+            colors = CardDefaults.cardColors(containerColor = HubSubtleBg)
         ) {
             Row(
                 modifier = Modifier.padding(12.dp),
                 verticalAlignment = Alignment.Top
             ) {
-                Icon(Icons.Default.Lightbulb, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Lightbulb, contentDescription = null, tint = HubStatusWarning, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Column {
-                    Text("Panduan Pencarian Efektif:", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = Color(0xFF1E293B))
+                    Text("Panduan Pencarian Efektif:", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = HubInkPrimary)
                     Spacer(Modifier.height(2.dp))
-                    Text("• Teks/tulisan pada kemasan (misal '1911', 'Glock', 'Water Gun') otomatis dibaca sistem via OCR.", fontSize = 10.5.sp, color = Color(0xFF475569))
-                    Text("• Jika ada barcode pada kotak, sertakan dalam foto untuk pencocokan 100%.", fontSize = 10.5.sp, color = Color(0xFF475569))
+                    Text("• Teks/tulisan pada kemasan (misal '1911', 'Glock', 'Water Gun') otomatis dibaca sistem via OCR.", fontSize = 10.5.sp, color = HubInkMuted)
+                    Text("• Jika ada barcode pada kotak, sertakan dalam foto untuk pencocokan 100%.", fontSize = 10.5.sp, color = HubInkMuted)
                 }
             }
         }
@@ -767,12 +828,15 @@ private fun CapturedPhotoHeader(
     onRetakePhoto: () -> Unit,
     onPickFromGallery: () -> Unit
 ) {
+    val isDark = LocalHubDarkTheme.current
+    val spec = LocalHubViewportSpec.current
+    val tealAccent = if (isDark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = spec.screenPadding, vertical = if (spec.isCompactPda) 4.dp else 6.dp),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
         elevation = CardDefaults.cardElevation(2.dp)
     ) {
         Row(
@@ -785,7 +849,7 @@ private fun CapturedPhotoHeader(
                 modifier = Modifier
                     .size(64.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFFE2E8F0))
+                    .background(HubSubtleBg)
             ) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
@@ -811,17 +875,17 @@ private fun CapturedPhotoHeader(
 
             Column(modifier = Modifier.weight(1f)) {
                 if (isAnalyzing) {
-                    Text("Sedang Memindai...", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = Color(0xFF0D9488))
-                    Text("OCR Teks + AI Visual + Sinonim Retail...", fontSize = 10.5.sp, color = Color.Gray)
+                    Text("Sedang Memindai...", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = tealAccent)
+                    Text("OCR Teks + AI Visual + Sinonim Retail...", fontSize = 10.5.sp, color = HubInkMuted)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Analisis Visual & OCR", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = Color(0xFF1E293B))
+                        Text("Analisis Visual & OCR", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = HubInkPrimary)
                         Spacer(Modifier.width(4.dp))
                         Surface(
                             shape = RoundedCornerShape(4.dp),
-                            color = Color(0xFFCCFBF1)
+                            color = HubStatusSuccessBg
                         ) {
-                            Text("OCR + AI", color = Color(0xFF0F766E), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                            Text("OCR + AI", color = tealAccent, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
                         }
                     }
 
@@ -829,24 +893,24 @@ private fun CapturedPhotoHeader(
 
                     if (!analysis?.detectedBarcode.isNullOrBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = Color(0xFF059669), modifier = Modifier.size(12.dp))
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = HubStatusSuccess, modifier = Modifier.size(12.dp))
                             Spacer(Modifier.width(3.dp))
-                            Text("Barcode: ${analysis!!.detectedBarcode}", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF059669), fontFamily = FontFamily.Monospace)
+                            Text("Barcode: ${analysis!!.detectedBarcode}", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = HubStatusSuccess, fontFamily = FontFamily.Monospace)
                         }
                     } else if (analysis?.detectedOcrTexts?.isNotEmpty() == true) {
-                        Text("Teks Kemasan: ${analysis.detectedOcrTexts.take(3).joinToString(", ")}", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F766E), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Teks Kemasan: ${analysis.detectedOcrTexts.take(3).joinToString(", ")}", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = tealAccent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     } else if (!analysis?.detectedProductName.isNullOrBlank()) {
-                        Text("Objek: ${analysis!!.detectedProductName}", fontSize = 10.5.sp, color = Color.DarkGray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Objek: ${analysis!!.detectedProductName}", fontSize = 10.5.sp, color = HubInkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
 
             Row {
-                IconButton(onClick = onRetakePhoto, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Foto Ulang", tint = Color(0xFF0D9488), modifier = Modifier.size(18.dp))
+                IconButton(onClick = onRetakePhoto, modifier = Modifier.size(44.dp)) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Foto Ulang", tint = tealAccent, modifier = Modifier.size(18.dp))
                 }
-                IconButton(onClick = onPickFromGallery, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Collections, contentDescription = "Galeri", tint = Color(0xFF64748B), modifier = Modifier.size(18.dp))
+                IconButton(onClick = onPickFromGallery, modifier = Modifier.size(44.dp)) {
+                    Icon(Icons.Default.Collections, contentDescription = "Galeri", tint = HubInkMuted, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -869,15 +933,17 @@ private fun ScanningAnimationCard(
         label = "scan_offset"
     )
 
+    val spec = LocalHubViewportSpec.current
+    val previewDp = if (spec.isShortHeight) 136 else 180
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp),
+            .padding(spec.screenPadding),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Card(
             modifier = Modifier
-                .size(180.dp)
+                .size(previewDp.dp)
                 .clip(RoundedCornerShape(14.dp)),
             elevation = CardDefaults.cardElevation(3.dp)
         ) {
@@ -900,7 +966,7 @@ private fun ScanningAnimationCard(
                         .fillMaxWidth()
                         .height(3.dp)
                         .align(Alignment.TopCenter)
-                        .padding(top = (180 * scanOffset).dp)
+                        .padding(top = (previewDp * scanOffset).dp)
                         .background(
                             Brush.horizontalGradient(
                                 listOf(Color.Transparent, Color(0xFF14B8A6), Color(0xFF5EEAD4), Color(0xFF14B8A6), Color.Transparent)
@@ -912,8 +978,10 @@ private fun ScanningAnimationCard(
 
         Spacer(Modifier.height(16.dp))
 
+        val isDark = LocalHubDarkTheme.current
+        val tealAccent = if (isDark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
         CircularProgressIndicator(
-            color = Color(0xFF0D9488),
+            color = tealAccent,
             modifier = Modifier.size(26.dp),
             strokeWidth = 3.dp
         )
@@ -924,7 +992,7 @@ private fun ScanningAnimationCard(
             text = "Mencocokkan Gambar dengan 23.000+ Master Barang...",
             fontWeight = FontWeight.Bold,
             fontSize = 13.5.sp,
-            color = Color(0xFF0F172A)
+            color = HubInkPrimary
         )
 
         Spacer(Modifier.height(3.dp))
@@ -932,7 +1000,7 @@ private fun ScanningAnimationCard(
         Text(
             text = status,
             fontSize = 11.sp,
-            color = Color(0xFF0D9488),
+            color = tealAccent,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
     }
@@ -946,12 +1014,16 @@ private fun VisualMatchCard(
     onCompareSideBySide: () -> Unit
 ) {
     val context = LocalContext.current
+    val spec = LocalHubViewportSpec.current
     val item = result.item
+    val isDark = LocalHubDarkTheme.current
+    val tealAccent = if (isDark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
+    val thumbPx = if (spec.isLowRamDevice) 140 else 220
 
     val (badgeBg, badgeText, badgeLabel) = when {
-        result.similarityScore >= 85 -> Triple(Color(0xFFDCFCE7), Color(0xFF166534), "Sangat Mirip")
-        result.similarityScore >= 60 -> Triple(Color(0xFFCCFBF1), Color(0xFF0F766E), "Mirip")
-        else -> Triple(Color(0xFFFEF3C7), Color(0xFF92400E), "Kemiripan Model")
+        result.similarityScore >= 85 -> Triple(HubStatusSuccessBg, HubStatusSuccess, "Sangat Mirip")
+        result.similarityScore >= 60 -> Triple(HubSubtleBg, tealAccent, "Mirip")
+        else -> Triple(HubStatusWarningBg, HubStatusWarning, "Kemiripan Model")
     }
 
     Card(
@@ -959,36 +1031,37 @@ private fun VisualMatchCard(
             .fillMaxWidth()
             .testTag("match_card_${item.sku}"),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
         elevation = CardDefaults.cardElevation(2.dp)
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(spec.cardPadding)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top
             ) {
                 Box(
                     modifier = Modifier
-                        .size(76.dp)
+                        .size(if (spec.isNarrowWidth) 64.dp else 76.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFF1F5F9))
+                        .background(HubSubtleBg)
                 ) {
                     SubcomposeAsyncImage(
                         model = ImageRequest.Builder(context)
                             .data(item.effectiveImageUrl)
-                            .crossfade(true)
+                            .size(thumbPx)
+                            .crossfade(!spec.isLowRamDevice)
                             .build(),
                         contentDescription = item.nama,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
                         loading = {
                             Box(contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(color = Color(0xFF0D9488), modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                CircularProgressIndicator(color = tealAccent, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                             }
                         },
                         error = {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                Icon(Icons.Default.ImageNotSupported, contentDescription = null, tint = Color.LightGray, modifier = Modifier.size(24.dp))
+                                Icon(Icons.Default.ImageNotSupported, contentDescription = null, tint = HubInkMuted, modifier = Modifier.size(24.dp))
                             }
                         }
                     )
@@ -1016,7 +1089,7 @@ private fun VisualMatchCard(
                         Text(
                             text = item.effectiveCategory,
                             fontSize = 10.sp,
-                            color = Color.Gray,
+                            color = HubInkMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1028,7 +1101,7 @@ private fun VisualMatchCard(
                         text = item.nama,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = Color(0xFF1E293B),
+                        color = HubInkPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1045,13 +1118,13 @@ private fun VisualMatchCard(
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color(0xFF475569)
+                            color = HubInkMuted
                         )
                         Text(
                             text = FormatUtil.formatRupiah(item.harga),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF059669)
+                            color = HubStatusSuccess
                         )
                     }
                 }
@@ -1066,12 +1139,12 @@ private fun VisualMatchCard(
                     result.matchReasons.take(3).forEach { reason ->
                         Surface(
                             shape = RoundedCornerShape(4.dp),
-                            color = Color(0xFFF1F5F9)
+                            color = HubSubtleBg
                         ) {
                             Text(
                                 text = reason,
                                 fontSize = 9.sp,
-                                color = Color(0xFF334155),
+                                color = HubInkMuted,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                             )
                         }
@@ -1080,37 +1153,40 @@ private fun VisualMatchCard(
             }
 
             Spacer(Modifier.height(8.dp))
-            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
+            HorizontalDivider(color = HubCardBorder, thickness = 1.dp)
             Spacer(Modifier.height(8.dp))
 
-            Row(
+            HubResponsivePair(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onCompareSideBySide,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-                    border = BorderStroke(1.dp, Color(0xFF0D9488))
-                ) {
-                    Icon(Icons.Default.CompareArrows, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Bandingkan", fontSize = 11.sp, color = Color(0xFF0D9488))
+                horizontalSpacing = 8.dp,
+                verticalSpacing = 6.dp,
+                first = { mod ->
+                    OutlinedButton(
+                        onClick = onCompareSideBySide,
+                        modifier = mod.minActionHeight(42.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                        border = BorderStroke(1.dp, tealAccent)
+                    ) {
+                        Icon(Icons.Default.CompareArrows, contentDescription = null, tint = tealAccent, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Bandingkan", fontSize = 11.5.sp, color = tealAccent)
+                    }
+                },
+                second = { mod ->
+                    Button(
+                        onClick = { onSelectProduct(item) },
+                        modifier = mod.minActionHeight(42.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488)),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Pilih Produk", fontSize = 11.5.sp, color = Color.White)
+                    }
                 }
-
-                Button(
-                    onClick = { onSelectProduct(item) },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488)),
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Pilih Produk", fontSize = 11.sp, color = Color.White)
-                }
-            }
+            )
         }
     }
 }

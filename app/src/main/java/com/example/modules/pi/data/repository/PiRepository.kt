@@ -1,6 +1,12 @@
 package com.example.modules.pi.data.repository
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import com.example.modules.baretur.data.remote.GasApiService
+import com.example.modules.jadwalpi.data.remote.JadwalPiRepository
 import com.example.modules.pi.data.local.ChecklistTemplateEntity
 import com.example.modules.pi.data.local.PiDatabase
 import com.example.modules.pi.data.local.PiEntity
@@ -11,10 +17,19 @@ import com.example.modules.pi.data.model.HistoryItem
 import com.example.modules.pi.data.model.PiPayload
 import com.example.modules.pi.data.model.StoreInfo
 import com.example.modules.pi.data.remote.SheetsApiService
+import com.example.modules.piglobal.data.remote.PiGlobalSyncService
+import com.example.modules.piglobal.util.PiGlobalConstants
+import com.example.modules.stockopname.data.local.StockOpnameDatabase
+import com.example.modules.stockopname.data.remote.GasRepository
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.firstOrNull
 
 class PiRepository(
     private val context: Context,
@@ -32,7 +47,8 @@ class PiRepository(
     }
 
     fun saveWebAppUrl(url: String) {
-        prefs.edit().putString("web_app_url", url.trim()).apply()
+        val cleanUrl = url.trim().ifBlank { SheetsApiService.DEFAULT_WEB_APP_URL }
+        prefs.edit().putString("web_app_url", cleanUrl).apply()
     }
 
     fun getAllLocalDocuments(): Flow<List<PiEntity>> = database.piDao().getAllDocuments()
@@ -49,29 +65,166 @@ class PiRepository(
         database.piDao().deleteDocument(idPi)
     }
 
-    suspend fun fetchMasterTokoFromSheets(): Result<List<StoreInfo>> {
-        val url = getWebAppUrl()
-        val result = apiService.getMasterToko(url)
-        return if (result.isSuccess) {
-            val stores = result.getOrNull()?.stores ?: emptyList()
-            if (stores.isNotEmpty()) {
-                database.piDao().insertStores(stores.map { StoreEntity(it.namaToko, it.kodeToko) })
+    suspend fun getUnsyncedDocuments(): List<PiEntity> = database.piDao().getUnsyncedDocuments()
+
+    suspend fun markAsSynced(idPi: String) = database.piDao().markAsSynced(idPi)
+
+    fun isNetworkAvailable(): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val activeNetwork = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    fun observeNetworkAvailability(): Flow<Boolean> = callbackFlow {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        if (cm == null) {
+            trySend(true)
+            close()
+            return@callbackFlow
+        }
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                trySend(true)
             }
-            Result.success(stores)
+            override fun onLost(network: Network) {
+                trySend(false)
+            }
+        }
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
+        try {
+            cm.registerNetworkCallback(request, callback)
+        } catch (_: Exception) {
+            trySend(isNetworkAvailable())
+        }
+        trySend(isNetworkAvailable())
+        awaitClose {
+            try {
+                cm.unregisterNetworkCallback(callback)
+            } catch (_: Exception) {}
+        }
+    }
+
+    suspend fun fetchMasterTokoFromSheets(): Result<List<StoreInfo>> = coroutineScope {
+        val url = getWebAppUrl()
+        val jadwalRepo = JadwalPiRepository(context)
+
+        val piStoresDeferred = async {
+            runCatching { apiService.getMasterToko(url).getOrNull()?.stores.orEmpty() }
+                .getOrDefault(emptyList())
+        }
+
+        val jadwalStoresDeferred = async {
+            runCatching {
+                val cached = jadwalRepo.getCachedDataset()?.stores.orEmpty()
+                val rawList = if (cached.isNotEmpty()) {
+                    cached
+                } else {
+                    jadwalRepo.fetchSchedule(forceSheet = false).getOrNull()?.stores.orEmpty()
+                }
+                rawList.map { StoreInfo(namaToko = it.nama, kodeToko = it.kode) }
+            }.getOrDefault(emptyList())
+        }
+
+        val monitoringStoresDeferred = async {
+            runCatching {
+                PiGlobalSyncService()
+                    .fetchMonitoringInit(PiGlobalConstants.DEFAULT_MONITORING_URL)
+                    .getOrNull()
+                    ?.first
+                    .orEmpty()
+                    .map { StoreInfo(namaToko = it.nama, kodeToko = it.id) }
+            }.getOrDefault(emptyList())
+        }
+
+        val returStoresDeferred = async {
+            runCatching {
+                GasApiService()
+                    .getMasterToko()
+                    .getOrNull()
+                    .orEmpty()
+                    .map { StoreInfo(namaToko = it.nama, kodeToko = it.kode) }
+            }.getOrDefault(emptyList())
+        }
+
+        val stockOpnameStoresDeferred = async {
+            runCatching {
+                val soDb = StockOpnameDatabase.getDatabase(context)
+                GasRepository(context, soDb.stockOpnameDao())
+                    .fetchTokoList()
+                    .map { StoreInfo(namaToko = it, kodeToko = null) }
+            }.getOrDefault(emptyList())
+        }
+
+        val existingLocal = runCatching {
+            database.piDao().getAllStores().firstOrNull().orEmpty().map { StoreInfo(it.namaToko, it.kodeToko) }
+        }.getOrDefault(emptyList())
+
+        val piGlobalDefaultStores = PiGlobalConstants.DEFAULT_STORES.map {
+            StoreInfo(namaToko = it.nama, kodeToko = it.id)
+        }
+
+        val piStores = piStoresDeferred.await()
+        val jadwalStores = jadwalStoresDeferred.await()
+        val monitoringStores = monitoringStoresDeferred.await()
+        val returStores = returStoresDeferred.await()
+        val stockOpnameStores = stockOpnameStoresDeferred.await()
+
+        val merged = DefaultData.mergeAndNormalizeStores(
+            jadwalStores,
+            piStores,
+            monitoringStores,
+            returStores,
+            stockOpnameStores,
+            existingLocal,
+            piGlobalDefaultStores,
+            DefaultData.DEFAULT_STORES
+        )
+
+        if (merged.isNotEmpty()) {
+            val entities = merged.map {
+                StoreEntity(
+                    namaToko = it.namaToko.trim(),
+                    kodeToko = it.kodeToko?.trim()
+                )
+            }
+            database.piDao().clearStores()
+            database.piDao().insertStores(entities)
+            Result.success(merged)
         } else {
-            Result.failure(result.exceptionOrNull() ?: Exception("Gagal memuat master toko"))
+            Result.failure(Exception("Gagal memuat master toko"))
         }
     }
 
     suspend fun saveCustomStores(stores: List<StoreInfo>) {
-        database.piDao().insertStores(stores.map { StoreEntity(it.namaToko, it.kodeToko) })
+        val normalized = stores.mapNotNull { DefaultData.formatCompleteStoreInfo(it.namaToko, it.kodeToko) }
+        database.piDao().insertStores(normalized.map { StoreEntity(it.namaToko, it.kodeToko) })
     }
 
     suspend fun fetchHistoryFromSheets(): Result<List<HistoryItem>> {
         val url = getWebAppUrl()
         val result = apiService.getRiwayat(url)
         return if (result.isSuccess) {
-            Result.success(result.getOrNull()?.records ?: emptyList())
+            val rawRecords = result.getOrNull()?.records ?: emptyList()
+            val dedupedById = linkedMapOf<String, IndexedValue<HistoryItem>>()
+            rawRecords.forEachIndexed { idx, rec ->
+                val key = rec.idPi.trim().ifBlank { "row_$idx" }
+                dedupedById[key] = IndexedValue(idx, rec)
+            }
+            val sortedRecords = dedupedById.values
+                .sortedWith(
+                    compareByDescending<IndexedValue<HistoryItem>> {
+                        com.example.modules.pi.util.DateUtils.parseSortTimeMillis(
+                            it.value.waktuSimpan,
+                            it.value.tanggalPi,
+                            it.value.idPi
+                        )
+                    }.thenByDescending { it.index }
+                )
+                .map { it.value }
+            Result.success(sortedRecords)
         } else {
             Result.failure(result.exceptionOrNull() ?: Exception("Gagal memuat riwayat dari Sheets"))
         }

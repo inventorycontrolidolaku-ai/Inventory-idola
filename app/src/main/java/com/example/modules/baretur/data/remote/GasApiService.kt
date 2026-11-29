@@ -49,11 +49,18 @@ class GasApiService(
             val request = Request.Builder().url(url).get().build()
             val response = okHttpClient.newCall(request).execute()
             val body = response.body?.string().orEmpty()
-            
+
+            // 1. Coba parsing fleksibel untuk mendukung variasi format key dari GAS (Kategori, Subkategori, Image Link, dsb)
+            val flexibleItems = parseMasterItemsFlexible(body)
+            if (flexibleItems.isNotEmpty()) {
+                return@withContext Result.success(flexibleItems)
+            }
+
+            // 2. Fallback parsing Moshi standar
             val type = Types.newParameterizedType(ApiResponse::class.java, Types.newParameterizedType(List::class.java, MasterItem::class.java))
             val adapter = moshi.adapter<ApiResponse<List<MasterItem>>>(type)
             val apiRes = adapter.fromJson(body)
-            
+
             if (apiRes?.status == "ok" && apiRes.data != null) {
                 Result.success(apiRes.data)
             } else {
@@ -62,6 +69,75 @@ class GasApiService(
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    private fun parseMasterItemsFlexible(jsonStr: String): List<MasterItem> {
+        val list = mutableListOf<MasterItem>()
+        if (jsonStr.isBlank()) return list
+        try {
+            val root = org.json.JSONObject(jsonStr)
+            val arr = root.optJSONArray("data") ?: root.optJSONArray("items") ?: return emptyList()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+
+                fun getField(vararg candidateKeys: String): String {
+                    for (k in candidateKeys) {
+                        if (obj.has(k)) {
+                            val v = obj.optString(k, "").trim()
+                            if (v.isNotEmpty() && !v.equals("null", ignoreCase = true)) return v
+                        }
+                    }
+                    val keys = obj.keys()
+                    while (keys.hasNext()) {
+                        val actualKey = keys.next()
+                        val normActual = actualKey.lowercase().replace(" ", "").replace("_", "").replace("-", "")
+                        for (k in candidateKeys) {
+                            val normCand = k.lowercase().replace(" ", "").replace("_", "").replace("-", "")
+                            if (normActual == normCand) {
+                                val v = obj.optString(actualKey, "").trim()
+                                if (v.isNotEmpty() && !v.equals("null", ignoreCase = true)) return v
+                            }
+                        }
+                    }
+                    return ""
+                }
+
+                val sku = getField("sku", "SKU", "kode", "kodesku")
+                val barcode = getField("barcode", "Barcode", "bar")
+                val nama = getField("nama", "Nama Item", "Nama", "nama_item", "namaItem", "item", "produk")
+                val kategori = getField("kategori", "Kategori", "category", "dept")
+                val subkategori = getField("subkategori", "Subkategori", "SubKategori", "sub_kategori", "subcat")
+
+                var rawLink = getField("Image Link", "imageLink", "image_link", "ImageLink", "link_gambar", "Link Gambar", "link", "url", "foto")
+                if (rawLink == "0" || rawLink == "-" || rawLink.equals("null", ignoreCase = true)) {
+                    rawLink = ""
+                }
+
+                val harga = when {
+                    obj.has("harga") -> obj.optLong("harga", 0L)
+                    obj.has("Harga") -> obj.optLong("Harga", 0L)
+                    obj.has("price") -> obj.optLong("price", 0L)
+                    else -> 0L
+                }
+
+                if (sku.isNotEmpty() || nama.isNotEmpty() || barcode.isNotEmpty()) {
+                    list.add(
+                        MasterItem(
+                            sku = sku,
+                            barcode = barcode,
+                            nama = nama,
+                            harga = harga,
+                            imageLink = rawLink,
+                            kategori = kategori,
+                            subkategori = subkategori
+                        )
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            // Abaikan kesalahan parsial dan kembalikan item yang terkumpul
+        }
+        return list
     }
 
     suspend fun getMasterToko(): Result<List<MasterToko>> = withContext(Dispatchers.IO) {

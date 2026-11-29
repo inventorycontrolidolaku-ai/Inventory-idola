@@ -20,6 +20,12 @@ interface PiDao {
     @Query("DELETE FROM pi_documents WHERE idPi = :idPi")
     suspend fun deleteDocument(idPi: String)
 
+    @Query("SELECT * FROM pi_documents WHERE isSynced = 0 ORDER BY updatedAt DESC")
+    suspend fun getUnsyncedDocuments(): List<PiEntity>
+
+    @Query("UPDATE pi_documents SET isSynced = 1, updatedAt = :updatedAt WHERE idPi = :idPi")
+    suspend fun markAsSynced(idPi: String, updatedAt: Long = System.currentTimeMillis())
+
     @Query("SELECT * FROM master_toko_pi ORDER BY namaToko ASC")
     fun getAllStores(): Flow<List<StoreEntity>>
 

@@ -36,17 +36,29 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.modules.stockopname.data.model.StockOpnameConstants
 import com.example.modules.stockopname.ui.StockOpnameUiState
 import com.example.modules.stockopname.ui.StockOpnameViewModel
+import com.example.ui.theme.HubAccent
+import com.example.ui.theme.HubInkMuted
+import com.example.ui.theme.HubInkPrimary
+import com.example.ui.theme.HubResponsivePair
+import com.example.ui.theme.HubStatusSuccess
+import com.example.ui.theme.HubSubtleBg
+import com.example.ui.theme.HubSurfaceColor
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.minActionHeight
+import com.example.ui.theme.pdaFormFieldOrder
 
 @Composable
 fun StockOpnameSettingsView(
@@ -54,6 +66,8 @@ fun StockOpnameSettingsView(
     viewModel: StockOpnameViewModel,
     modifier: Modifier = Modifier
 ) {
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
     var newStoreInput by remember { mutableStateOf("") }
     var showStoreAddedMessage by remember { mutableStateOf(false) }
@@ -62,52 +76,39 @@ fun StockOpnameSettingsView(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(16.dp)
+            .padding(spec.screenPadding)
             .testTag("stock_opname_settings_view"),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(spec.sectionSpacing)
     ) {
         // 1. Google Apps Script Configuration Card
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Default.CloudDone,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = HubAccent,
                         modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Sinkronisasi Google Spreadsheet",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = HubInkPrimary
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Sistem terhubung otomatis ke backend Google Apps Script Idolmart untuk penyimpanan data Berita Acara Stock Opname.",
+                    text = "Sistem terhubung otomatis ke server penyimpanan cloud Idolmart untuk Berita Acara Setelah PI.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.DarkGray
+                    color = HubInkMuted
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = StockOpnameConstants.GAS_URL,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("URL Web App GAS (Aktif)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp
-                    ),
-                    maxLines = 2,
-                    shape = RoundedCornerShape(8.dp)
-                )
-                Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -116,7 +117,9 @@ fun StockOpnameSettingsView(
                         onClick = { viewModel.loadRiwayat() },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                         shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .minActionHeight()
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
@@ -129,11 +132,11 @@ fun StockOpnameSettingsView(
         // 2. Master Toko / Cabang Card
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -143,13 +146,14 @@ fun StockOpnameSettingsView(
                         Icon(
                             imageVector = Icons.Default.Store,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = HubAccent,
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Master Toko (${uiState.tokoList.size} Toko)",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = HubInkPrimary
                         )
                     }
                 }
@@ -157,13 +161,13 @@ fun StockOpnameSettingsView(
                 Text(
                     text = "Daftar cabang toko yang terdaftar pada form Berita Acara Stock Opname:",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.DarkGray
+                    color = HubInkMuted
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFFF8F9FA), RoundedCornerShape(8.dp))
+                        .background(HubSubtleBg, RoundedCornerShape(8.dp))
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -172,56 +176,70 @@ fun StockOpnameSettingsView(
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = HubAccent,
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = toko,
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium)
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                color = HubInkPrimary
                             )
                         }
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = newStoreInput,
-                        onValueChange = { newStoreInput = it },
-                        placeholder = { Text("Tambah nama toko baru...") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        shape = RoundedCornerShape(8.dp)
-                    )
-                    Button(
-                        onClick = {
-                            val trimmed = newStoreInput.trim()
-                            if (trimmed.isNotBlank()) {
-                                if (!uiState.tokoList.contains(trimmed)) {
-                                    val updated = uiState.tokoList + trimmed
-                                    viewModel.onTokoChanged(trimmed)
-                                }
-                                newStoreInput = ""
-                                showStoreAddedMessage = true
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Tambah", fontSize = 12.sp)
+                val submitStore = {
+                    val trimmed = newStoreInput.trim()
+                    if (trimmed.isNotBlank()) {
+                        if (!uiState.tokoList.contains(trimmed)) {
+                            viewModel.onTokoChanged(trimmed)
+                        }
+                        newStoreInput = ""
+                        showStoreAddedMessage = true
+                        focusManager.clearFocus()
                     }
                 }
+                HubResponsivePair(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalSpacing = 8.dp,
+                    verticalSpacing = 8.dp,
+                    firstWeight = 2f,
+                    secondWeight = 1f,
+                    first = { itemMod ->
+                        OutlinedTextField(
+                            value = newStoreInput,
+                            onValueChange = { newStoreInput = it },
+                            placeholder = { Text("Tambah nama toko baru...") },
+                            modifier = itemMod.pdaFormFieldOrder(
+                                focusManager = focusManager,
+                                moveNextOnEnter = false,
+                                onTerminalAction = submitStore
+                            ),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { submitStore() }),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                    },
+                    second = { itemMod ->
+                        Button(
+                            onClick = submitStore,
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = itemMod.minActionHeight()
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Tambah", fontSize = 12.sp)
+                        }
+                    }
+                )
                 if (showStoreAddedMessage) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Toko berhasil ditambahkan!",
-                        color = Color(0xFF28A745),
+                        color = HubStatusSuccess,
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
                     )
                 }
@@ -231,22 +249,23 @@ fun StockOpnameSettingsView(
         // 3. Kop Dokumen & Profil Perusahaan Card
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Default.Business,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = HubAccent,
                         modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Profil Kop Surat Dokumen",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = HubInkPrimary
                     )
                 }
                 Spacer(modifier = Modifier.height(10.dp))
@@ -254,22 +273,23 @@ fun StockOpnameSettingsView(
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = StockOpnameConstants.COMPANY_NAME,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = HubInkPrimary
                 )
                 Text(
                     text = StockOpnameConstants.COMPANY_OFFICE,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.DarkGray
+                    color = HubInkMuted
                 )
                 Text(
                     text = StockOpnameConstants.COMPANY_CITY,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.DarkGray
+                    color = HubInkMuted
                 )
                 Text(
                     text = StockOpnameConstants.COMPANY_CONTACT,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.DarkGray
+                    color = HubInkMuted
                 )
             }
         }

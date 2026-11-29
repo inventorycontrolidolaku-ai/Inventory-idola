@@ -378,15 +378,20 @@ class PiGlobalSyncService {
                     if (tokoArr != null) {
                         for (i in 0 until tokoArr.length()) {
                             val t = tokoArr.getJSONObject(i)
-                            stores.add(
-                                StoreItem(
-                                    id = t.optString("id", "TKO-$i"),
-                                    nama = t.optString("nama", ""),
-                                    spv = t.optString("spv", ""),
-                                    region = t.optString("region", ""),
-                                    status = t.optString("status", "AKTIF")
+                            val rawId = t.optString("id", "").trim()
+                            val rawName = t.optString("nama", "").trim()
+                            val info = com.example.modules.pi.data.model.DefaultData.formatCompleteStoreInfo(rawName, rawId)
+                            if (info != null) {
+                                stores.add(
+                                    StoreItem(
+                                        id = info.kodeToko ?: rawId.ifBlank { "TKO-$i" },
+                                        nama = info.namaToko,
+                                        spv = t.optString("spv", ""),
+                                        region = t.optString("region", ""),
+                                        status = t.optString("status", "AKTIF")
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
 
@@ -594,8 +599,15 @@ class PiGlobalSyncService {
                     if (tokosArr != null) {
                         for (i in 0 until tokosArr.length()) {
                             val name = tokosArr.getString(i).trim()
-                            if (name.isNotEmpty()) {
-                                stores.add(StoreItem(id = "STORE-$i", nama = name, status = "AKTIF"))
+                            val info = com.example.modules.pi.data.model.DefaultData.formatCompleteStoreInfo(name, null)
+                            if (info != null) {
+                                stores.add(
+                                    StoreItem(
+                                        id = info.kodeToko ?: "STORE-$i",
+                                        nama = info.namaToko,
+                                        status = "AKTIF"
+                                    )
+                                )
                             }
                         }
                     }

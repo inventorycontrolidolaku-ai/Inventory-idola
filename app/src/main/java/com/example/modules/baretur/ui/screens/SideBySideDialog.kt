@@ -64,6 +64,17 @@ import coil.request.ImageRequest
 import com.example.modules.baretur.data.model.MasterItem
 import com.example.modules.baretur.util.FormatUtil
 import com.example.modules.baretur.util.VisualMatchResult
+import com.example.ui.theme.HubCardBorder
+import com.example.ui.theme.HubInkMuted
+import com.example.ui.theme.HubInkPrimary
+import com.example.ui.theme.HubResponsivePair
+import com.example.ui.theme.HubStatusSuccess
+import com.example.ui.theme.HubStatusSuccessBg
+import com.example.ui.theme.HubSubtleBg
+import com.example.ui.theme.HubSurfaceColor
+import com.example.ui.theme.LocalHubDarkTheme
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.minActionHeight
 
 @Composable
 fun SideBySideDialog(
@@ -86,13 +97,17 @@ fun SideBySideDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val isDark = LocalHubDarkTheme.current
+        val spec = LocalHubViewportSpec.current
+        val tealAccent = if (isDark) Color(0xFF2DD4BF) else Color(0xFF0F766E)
+        val imageSizePx = if (spec.isLowRamDevice) 360 else 560
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .fillMaxHeight(0.92f)
+                .fillMaxWidth(if (spec.isNarrowWidth) 0.98f else 0.95f)
+                .fillMaxHeight(if (spec.isShortHeight) 0.97f else 0.92f)
                 .testTag("dialog_side_by_side_comparison"),
-            shape = RoundedCornerShape(20.dp),
-            color = Color.White,
+            shape = RoundedCornerShape(if (spec.isCompactPda) 14.dp else 20.dp),
+            color = HubSurfaceColor,
             tonalElevation = 6.dp
         ) {
             Column(
@@ -109,35 +124,40 @@ fun SideBySideDialog(
                                 listOf(Color(0xFF0F766E), Color(0xFF134E4A))
                             )
                         )
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(
+                            horizontal = if (spec.isCompactPda) 10.dp else 16.dp,
+                            vertical = if (spec.isCompactPda) 8.dp else 12.dp
+                        ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Compare, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Default.Compare, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Bandingkan Foto Berdampingan",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            fontSize = if (spec.isCompactPda) 13.5.sp else 15.sp,
                             color = Color.White
                         )
-                        Text(
-                            text = "Verifikasi fisik barang vs foto resmi katalog",
-                            fontSize = 11.sp,
-                            color = Color(0xFFCCFBF1)
-                        )
+                        if (!spec.isNarrowWidth) {
+                            Text(
+                                text = "Verifikasi fisik barang vs foto resmi katalog",
+                                fontSize = 11.sp,
+                                color = Color(0xFFCCFBF1)
+                            )
+                        }
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
                         Icon(Icons.Default.Close, contentDescription = "Tutup", tint = Color.White)
                     }
                 }
 
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(spec.cardPadding)) {
                     // Match score banner
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFF0FDFA),
-                        border = BorderStroke(1.dp, Color(0xFF99F6E4)),
+                        color = HubStatusSuccessBg,
+                        border = BorderStroke(1.dp, tealAccent.copy(alpha = 0.4f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -146,8 +166,8 @@ fun SideBySideDialog(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column {
-                                Text("Tingkat Kemiripan Visual", fontSize = 11.sp, color = Color(0xFF0F766E), fontWeight = FontWeight.Medium)
-                                Text("${matchResult.similarityScore}% Kecocokan", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F766E))
+                                Text("Tingkat Kemiripan Visual", fontSize = 11.sp, color = tealAccent, fontWeight = FontWeight.Medium)
+                                Text("${matchResult.similarityScore}% Kecocokan", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = tealAccent)
                             }
                             if (matchResult.matchReasons.isNotEmpty()) {
                                 Surface(
@@ -168,106 +188,108 @@ fun SideBySideDialog(
 
                     Spacer(Modifier.height(14.dp))
 
-                    // 2 Column Side-by-side view
-                    Row(
+                    // 2 Column Side-by-side view (collapses to 1 column on <= 360dp PDA)
+                    HubResponsivePair(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        // Left: User's Taken Photo
-                        Card(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
-                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalSpacing = 10.dp,
+                        verticalSpacing = 8.dp,
+                        first = { cardMod ->
+                            Card(
+                                modifier = cardMod,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = HubSubtleBg),
+                                border = BorderStroke(1.dp, HubCardBorder)
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = Color(0xFF1E293B),
-                                    modifier = Modifier.padding(bottom = 6.dp)
+                                Column(
+                                    modifier = Modifier.padding(8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Text(
-                                        "Foto Anda (Fisik)",
-                                        color = Color.White,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = Color(0xFF1E293B),
+                                        modifier = Modifier.padding(bottom = 6.dp)
+                                    ) {
+                                        Text(
+                                            "Foto Anda (Fisik)",
+                                            color = Color.White,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(HubSurfaceColor)
+                                    ) {
+                                        Image(
+                                            bitmap = userBitmap.asImageBitmap(),
+                                            contentDescription = "Foto Anda",
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color.White)
+                            }
+                        },
+                        second = { cardMod ->
+                            Card(
+                                modifier = cardMod,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = HubSubtleBg),
+                                border = BorderStroke(1.dp, tealAccent.copy(alpha = 0.45f))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Image(
-                                        bitmap = userBitmap.asImageBitmap(),
-                                        contentDescription = "Foto Anda",
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = Color(0xFF0D9488),
+                                        modifier = Modifier.padding(bottom = 6.dp)
+                                    ) {
+                                        Text(
+                                            "Katalog Resmi",
+                                            color = Color.White,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(HubSurfaceColor)
+                                    ) {
+                                        SubcomposeAsyncImage(
+                                            model = ImageRequest.Builder(context)
+                                                .data(item.effectiveImageUrl)
+                                                .size(imageSizePx)
+                                                .crossfade(!spec.isLowRamDevice)
+                                                .build(),
+                                            contentDescription = item.nama,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Fit,
+                                            loading = {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    CircularProgressIndicator(color = Color(0xFF0D9488), modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                                }
+                                            },
+                                            error = {
+                                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                                    Icon(Icons.Default.ImageNotSupported, contentDescription = null, tint = Color.LightGray, modifier = Modifier.size(28.dp))
+                                                }
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
-
-                        // Right: Catalog Photo
-                        Card(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF0FDFA)),
-                            border = BorderStroke(1.dp, Color(0xFF99F6E4))
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = Color(0xFF0D9488),
-                                    modifier = Modifier.padding(bottom = 6.dp)
-                                ) {
-                                    Text(
-                                        "Katalog Resmi",
-                                        color = Color.White,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color.White)
-                                ) {
-                                    SubcomposeAsyncImage(
-                                        model = ImageRequest.Builder(context)
-                                            .data(item.effectiveImageUrl)
-                                            .crossfade(true)
-                                            .build(),
-                                        contentDescription = item.nama,
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Fit,
-                                        loading = {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                CircularProgressIndicator(color = Color(0xFF0D9488), modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                            }
-                                        },
-                                        error = {
-                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                                Icon(Icons.Default.ImageNotSupported, contentDescription = null, tint = Color.LightGray, modifier = Modifier.size(28.dp))
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    )
 
                     Spacer(Modifier.height(14.dp))
 
@@ -275,19 +297,19 @@ fun SideBySideDialog(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                        colors = CardDefaults.cardColors(containerColor = HubSubtleBg),
+                        border = BorderStroke(1.dp, HubCardBorder)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(
                                 text = item.nama,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
-                                color = Color(0xFF0F172A)
+                                color = HubInkPrimary
                             )
 
                             Spacer(Modifier.height(8.dp))
-                            HorizontalDivider(color = Color(0xFFE2E8F0), thickness = 1.dp)
+                            HorizontalDivider(color = HubCardBorder, thickness = 1.dp)
                             Spacer(Modifier.height(8.dp))
 
                             Row(
@@ -295,35 +317,35 @@ fun SideBySideDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("SKU:", fontSize = 12.sp, color = Color.Gray)
+                                Text("SKU:", fontSize = 12.sp, color = HubInkMuted)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(item.sku, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text(item.sku, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = HubInkPrimary)
                                     Spacer(Modifier.width(6.dp))
                                     IconButton(
                                         onClick = { copyToClipboard("SKU", item.sku) },
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = "Salin SKU", tint = Color(0xFF0D9488), modifier = Modifier.size(13.dp))
+                                        Icon(Icons.Default.ContentCopy, contentDescription = "Salin SKU", tint = tealAccent, modifier = Modifier.size(15.dp))
                                     }
                                 }
                             }
 
                             if (item.barcode.isNotBlank()) {
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(2.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Barcode:", fontSize = 12.sp, color = Color.Gray)
+                                    Text("Barcode:", fontSize = 12.sp, color = HubInkMuted)
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(item.barcode, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                        Spacer(Modifier.width(6.dp))
+                                        Text(item.barcode, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = HubInkPrimary)
+                                        Spacer(Modifier.width(4.dp))
                                         IconButton(
                                             onClick = { copyToClipboard("Barcode", item.barcode) },
-                                            modifier = Modifier.size(22.dp)
+                                            modifier = Modifier.size(44.dp)
                                         ) {
-                                            Icon(Icons.Default.ContentCopy, contentDescription = "Salin Barcode", tint = Color(0xFF0D9488), modifier = Modifier.size(13.dp))
+                                            Icon(Icons.Default.ContentCopy, contentDescription = "Salin Barcode", tint = tealAccent, modifier = Modifier.size(15.dp))
                                         }
                                     }
                                 }
@@ -334,8 +356,8 @@ fun SideBySideDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Kategori:", fontSize = 12.sp, color = Color.Gray)
-                                Text(item.effectiveCategory, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color.DarkGray)
+                                Text("Kategori:", fontSize = 12.sp, color = HubInkMuted)
+                                Text(item.effectiveCategory, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = HubInkPrimary)
                             }
 
                             Spacer(Modifier.height(4.dp))
@@ -343,8 +365,8 @@ fun SideBySideDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Harga Retail:", fontSize = 12.sp, color = Color.Gray)
-                                Text(FormatUtil.formatRupiah(item.harga), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF059669))
+                                Text("Harga Retail:", fontSize = 12.sp, color = HubInkMuted)
+                                Text(FormatUtil.formatRupiah(item.harga), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = HubStatusSuccess)
                             }
                         }
                     }
@@ -352,32 +374,37 @@ fun SideBySideDialog(
                     Spacer(Modifier.height(16.dp))
 
                     // Action buttons
-                    Row(
+                    HubResponsivePair(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("Tutup", fontSize = 12.sp)
+                        horizontalSpacing = 8.dp,
+                        verticalSpacing = 8.dp,
+                        firstWeight = 1f,
+                        secondWeight = 1.4f,
+                        first = { mod ->
+                            OutlinedButton(
+                                onClick = onDismiss,
+                                modifier = mod.minActionHeight(42.dp),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Tutup", fontSize = 12.sp)
+                            }
+                        },
+                        second = { mod ->
+                            Button(
+                                onClick = {
+                                    onSelectProduct(item)
+                                    onDismiss()
+                                },
+                                modifier = mod.minActionHeight(42.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
+                            ) {
+                                Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Pilih Produk Ini", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                            }
                         }
-
-                        Button(
-                            onClick = {
-                                onSelectProduct(item)
-                                onDismiss()
-                            },
-                            modifier = Modifier.weight(1.4f),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
-                        ) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Pilih Produk Ini", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
-                        }
-                    }
+                    )
                 }
             }
         }

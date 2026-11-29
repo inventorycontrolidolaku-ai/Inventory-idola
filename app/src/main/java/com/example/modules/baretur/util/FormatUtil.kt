@@ -51,4 +51,63 @@ object FormatUtil {
             isoString
         }
     }
+
+    fun parseDateMillis(raw: String): Long {
+        val clean = raw.trim()
+        if (clean.isBlank()) return 0L
+        val utcFormats = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'"
+        )
+        for (pattern in utcFormats) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = java.util.TimeZone.getTimeZone("UTC")
+                }
+                sdf.parse(clean)?.let { return it.time }
+            } catch (_: Exception) {}
+        }
+
+        val localFormats = listOf(
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy-MM-dd'T'HH:mm:ss",
+            "dd/MM/yyyy HH:mm:ss",
+            "dd-MM-yyyy HH:mm:ss",
+            "yyyy-MM-dd",
+            "dd/MM/yyyy",
+            "dd-MM-yyyy"
+        )
+        for (pattern in localFormats) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.getDefault()).apply {
+                    isLenient = false
+                }
+                sdf.parse(clean)?.let { return it.time }
+            } catch (_: Exception) {}
+        }
+
+        // Indonesian display e.g. "13 November 2026"
+        val parts = clean.split(Regex("\\s+"))
+        if (parts.size == 3) {
+            val day = parts[0].toIntOrNull()
+            val monthIdx = BULAN_INDONESIA.indexOfFirst { it.equals(parts[1], ignoreCase = true) }
+            val year = parts[2].toIntOrNull()
+            if (day != null && monthIdx >= 0 && year != null) {
+                val iso = String.format(Locale.US, "%04d-%02d-%02d", year, monthIdx + 1, day)
+                try {
+                    return SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso)?.time ?: 0L
+                } catch (_: Exception) {}
+            }
+        }
+        return 0L
+    }
+
+    fun extractBaSequence(nomor: String): Long {
+        val nums = Regex("\\d+").findAll(nomor).mapNotNull { it.value.toLongOrNull() }.toList()
+        if (nums.isEmpty()) return 0L
+        // Prefer trailing or leading sequence numbers; combine largest date-like number + last seq
+        val last = nums.last()
+        val first = nums.first()
+        return maxOf(last, first)
+    }
 }

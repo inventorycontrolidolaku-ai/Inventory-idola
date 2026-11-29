@@ -2,11 +2,13 @@ package com.example.modules.stockopname.ui.screens
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -47,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -59,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +76,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.modules.stockopname.data.model.StockOpname
 import com.example.modules.stockopname.util.FormatUtils
+import com.example.ui.theme.HubAccent
+import com.example.ui.theme.HubBlueSoft
+import com.example.ui.theme.HubCanvasBg
+import com.example.ui.theme.HubCardBorder
+import com.example.ui.theme.HubInkMuted
+import com.example.ui.theme.HubInkPrimary
+import com.example.ui.theme.HubRoyalBlue
+import com.example.ui.theme.HubStatusError
+import com.example.ui.theme.HubStatusErrorBg
+import com.example.ui.theme.HubStatusSuccess
+import com.example.ui.theme.HubStatusSuccessBg
+import com.example.ui.theme.HubStatusWarning
+import com.example.ui.theme.HubStatusWarningBg
+import com.example.ui.theme.HubSurfaceColor
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.StoreNameBanner
+import com.example.ui.theme.minActionHeight
+import com.example.ui.theme.pdaScannerEnter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,6 +112,8 @@ fun HistoryBottomSheet(
     onNewRecord: () -> Unit
 ) {
     if (!isOpen) return
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -100,7 +125,7 @@ fun HistoryBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(horizontal = spec.screenPadding, vertical = 8.dp)
         ) {
             // Header
             Row(
@@ -138,8 +163,11 @@ fun HistoryBottomSheet(
                     value = searchQuery,
                     onValueChange = onSearchChange,
                     placeholder = { Text("Cari toko / tanggal / ID...") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                     modifier = Modifier
                         .weight(1f)
+                        .pdaScannerEnter { focusManager.clearFocus() }
                         .testTag("search_history_input"),
                     singleLine = true,
                     shape = RoundedCornerShape(10.dp)
@@ -147,7 +175,9 @@ fun HistoryBottomSheet(
 
                 FilledTonalButton(
                     onClick = onRefresh,
-                    modifier = Modifier.testTag("refresh_history_button"),
+                    modifier = Modifier
+                        .minActionHeight()
+                        .testTag("refresh_history_button"),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     if (isLoading) {
@@ -244,13 +274,13 @@ fun HistoryBottomSheet(
                     .fillMaxWidth()
                     .height(48.dp)
                     .testTag("new_record_button"),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF28A745)),
-                shape = RoundedCornerShape(10.dp)
+                colors = ButtonDefaults.buttonColors(containerColor = HubRoyalBlue),
+                shape = RoundedCornerShape(12.dp)
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "+ Buat BA Baru",
+                    text = "Buat BA Baru",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             }
@@ -279,6 +309,7 @@ fun HistoryItemCard(
     onPrint: () -> Unit,
     onShare: () -> Unit
 ) {
+    val spec = LocalHubViewportSpec.current
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var pinInput by remember { mutableStateOf("") }
     val context = LocalContext.current
@@ -304,133 +335,288 @@ fun HistoryItemCard(
             .fillMaxWidth()
             .clickable { onEdit() }
             .testTag("history_item_${item.id}"),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
-        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
+        border = BorderStroke(1.dp, HubCardBorder),
+        shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp)
+                .padding(spec.cardPadding)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = item.toko.ifBlank { "Toko Belum Diisi" },
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-
-                val isMinus = item.selisih < 0
-                val selisihText = (if (isMinus) "-Rp " else "Rp ") + FormatUtils.formatRibuan(Math.abs(item.selisih))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (isMinus) Color(0xFFFFEBEE) else Color(0xFFE8F5E9))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = selisihText,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = if (isMinus) Color(0xFFC62828) else Color(0xFF2E7D32)
-                    )
+            // Top Banner: Penanda Toko Berwarna Unik + Status Sinkronisasi
+            StoreNameBanner(
+                storeName = item.toko,
+                trailingContent = {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (item.isSynced) HubStatusSuccessBg else HubStatusWarningBg
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(if (item.isSynced) HubStatusSuccess else HubStatusWarning)
+                            )
+                            Text(
+                                text = if (item.isSynced) "Tersinkron" else "Lokal Draft",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                color = if (item.isSynced) HubStatusSuccess else HubStatusWarning
+                            )
+                        }
+                    }
                 }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "Tanggal: ${item.tanggal.ifBlank { item.timestamp.ifBlank { "-" } }}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "SPV: ${item.spvArea}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (item.spvArea.equals("Hadir", ignoreCase = true)) Color(0xFF2E7D32) else Color(0xFFC62828)
-                )
-            }
-
-            if (item.keteranganSpv.isNotBlank()) {
-                Text(
-                    text = "Alasan: ${item.keteranganSpv}",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                    color = Color(0xFFC62828)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "ID: ${item.id}",
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = 10.sp),
-                color = Color.Gray
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
+            // Date & Document ID
+            Text(
+                text = "Tanggal: ${item.tanggal.ifBlank { item.timestamp.ifBlank { "-" } }}",
+                fontSize = 11.5.sp,
+                color = HubInkMuted
+            )
+            Text(
+                text = "#${item.id}",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = HubAccent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Badges Row: SPV Status + Selisih Pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
-                    onClick = onEdit,
-                    modifier = Modifier.testTag("edit_button_${item.id}"),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFC107)),
-                    shape = RoundedCornerShape(8.dp)
+                val spvHadir = item.spvArea.equals("Hadir", ignoreCase = true)
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (spvHadir) HubBlueSoft else HubCanvasBg,
+                    border = BorderStroke(1.dp, if (spvHadir) HubAccent.copy(alpha = 0.25f) else HubCardBorder)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = Color.Black
+                    Text(
+                        text = "SPV: ${item.spvArea}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (spvHadir) HubAccent else HubInkMuted,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "Pilih / Edit", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
 
-                OutlinedButton(
-                    onClick = onPrint,
-                    modifier = Modifier.testTag("print_button_${item.id}"),
-                    shape = RoundedCornerShape(8.dp)
+                val isMinus = item.selisih < 0
+                val selisihText = (if (isMinus) "Selisih: -Rp " else "Selisih: Rp ") + FormatUtils.formatRibuan(Math.abs(item.selisih))
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (isMinus) HubStatusErrorBg else HubStatusSuccessBg
                 ) {
-                    Icon(imageVector = Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "Cetak", fontSize = 12.sp)
-                }
-
-                IconButton(
-                    onClick = onShare,
-                    modifier = Modifier.size(36.dp).testTag("share_button_${item.id}")
-                ) {
-                    Icon(imageVector = Icons.Default.Share, contentDescription = "Bagikan PDF", tint = MaterialTheme.colorScheme.primary)
-                }
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                IconButton(
-                    onClick = {
-                        pinInput = ""
-                        errorMessage = null
-                        isPinVisible = false
-                        showDeleteConfirm = true
-                    },
-                    modifier = Modifier.size(36.dp).testTag("delete_button_${item.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Hapus",
-                        tint = Color(0xFFD32F2F)
+                    Text(
+                        text = selisihText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isMinus) HubStatusError else HubStatusSuccess,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
+                }
+            }
+
+            if (item.keteranganSpv.isNotBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Alasan: ${item.keteranganSpv}",
+                    fontSize = 11.sp,
+                    color = HubStatusError
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 4-Action Grid (2x2 on narrow 4" PDA, 4-in-row on >= 361dp)
+            @Composable
+            fun EditBtn(mod: Modifier) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = HubBlueSoft,
+                    modifier = mod
+                        .minActionHeight()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onEdit)
+                        .testTag("edit_button_${item.id}")
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                            tint = HubAccent
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Edit",
+                            color = HubAccent,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            @Composable
+            fun PrintBtn(mod: Modifier) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = HubCanvasBg,
+                    border = BorderStroke(1.dp, HubCardBorder),
+                    modifier = mod
+                        .minActionHeight()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onPrint)
+                        .testTag("print_button_${item.id}")
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Print,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                            tint = HubInkPrimary
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Cetak",
+                            color = HubInkPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            @Composable
+            fun ShareBtn(mod: Modifier) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = HubCanvasBg,
+                    border = BorderStroke(1.dp, HubCardBorder),
+                    modifier = mod
+                        .minActionHeight()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onShare)
+                        .testTag("share_button_${item.id}")
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = "Bagikan PDF",
+                            modifier = Modifier.size(15.dp),
+                            tint = HubInkPrimary
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Share",
+                            color = HubInkPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            @Composable
+            fun DeleteBtn(mod: Modifier) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = HubStatusErrorBg,
+                    modifier = mod
+                        .minActionHeight()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            pinInput = ""
+                            errorMessage = null
+                            isPinVisible = false
+                            showDeleteConfirm = true
+                        }
+                        .testTag("delete_button_${item.id}")
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Hapus",
+                            modifier = Modifier.size(15.dp),
+                            tint = HubStatusError
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = "Hapus",
+                            color = HubStatusError,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.5.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            if (spec.isNarrowWidth) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        EditBtn(Modifier.weight(1f))
+                        PrintBtn(Modifier.weight(1f))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ShareBtn(Modifier.weight(1f))
+                        DeleteBtn(Modifier.weight(1f))
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    EditBtn(Modifier.weight(1.1f))
+                    PrintBtn(Modifier.weight(1f))
+                    ShareBtn(Modifier.weight(1f))
+                    DeleteBtn(Modifier.weight(0.95f))
                 }
             }
 
@@ -524,7 +710,9 @@ fun HistoryItemCard(
                             onClick = { checkAndExecuteDelete() },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
                             shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.testTag("confirm_delete_button_${item.id}")
+                            modifier = Modifier
+                                .minActionHeight()
+                                .testTag("confirm_delete_button_${item.id}")
                         ) {
                             Text("Hapus Data")
                         }
@@ -538,7 +726,9 @@ fun HistoryItemCard(
                                 isPinVisible = false
                             },
                             shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.testTag("cancel_delete_button_${item.id}")
+                            modifier = Modifier
+                                .minActionHeight()
+                                .testTag("cancel_delete_button_${item.id}")
                         ) {
                             Text("Batal")
                         }

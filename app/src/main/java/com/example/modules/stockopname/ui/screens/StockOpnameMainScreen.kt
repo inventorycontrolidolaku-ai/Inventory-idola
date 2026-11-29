@@ -2,6 +2,7 @@ package com.example.modules.stockopname.ui.screens
 
 import android.app.DatePickerDialog
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,30 +33,20 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarDefaults
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -86,10 +77,23 @@ import com.example.modules.stockopname.ui.components.SectionThreeProposals
 import com.example.modules.stockopname.ui.components.SectionTwoChecklist
 import com.example.modules.stockopname.ui.components.SignaturesFooter
 import com.example.modules.stockopname.util.PdfPrintHelper
+import com.example.ui.theme.HubAccent
+import com.example.ui.theme.HubAdaptiveNavItem
+import com.example.ui.theme.HubAdaptiveNavigationBar
+import com.example.ui.theme.HubAdaptiveTopBar
+import com.example.ui.theme.HubCanvasBg
+import com.example.ui.theme.HubCardBorder
+import com.example.ui.theme.HubInkPrimary
+import com.example.ui.theme.HubRoyalBlue
+import com.example.ui.theme.HubStatusError
+import com.example.ui.theme.HubStatusWarning
+import com.example.ui.theme.HubStatusWarningBg
+import com.example.ui.theme.HubSurfaceColor
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.minActionHeight
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StockOpnameMainScreen(
     viewModel: StockOpnameViewModel,
@@ -98,6 +102,7 @@ fun StockOpnameMainScreen(
     onNavigateHome: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val spec = LocalHubViewportSpec.current
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
@@ -135,7 +140,12 @@ fun StockOpnameMainScreen(
             .fillMaxSize()
             .imePadding(),
         topBar = {
-            TopAppBar(
+            HubAdaptiveTopBar(
+                title = when (currentTab) {
+                    0 -> if (uiState.isEditMode) "Edit BA Setelah PI" else "BA Setelah PI"
+                    1 -> "Riwayat BA Setelah PI"
+                    else -> "Pengaturan BA Setelah PI"
+                },
                 navigationIcon = {
                     IconButton(
                         onClick = onOpenDrawer,
@@ -146,16 +156,6 @@ fun StockOpnameMainScreen(
                             contentDescription = "Buka Menu Modul"
                         )
                     }
-                },
-                title = {
-                    Text(
-                        text = when (currentTab) {
-                            0 -> if (uiState.isEditMode) "Edit Berita Acara PI" else "BA PI"
-                            1 -> "Riwayat BA PI"
-                            else -> "Pengaturan BA PI"
-                        },
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
                 },
                 actions = {
                     IconButton(onClick = onNavigateHome) {
@@ -171,112 +171,61 @@ fun StockOpnameMainScreen(
                     } else if (currentTab == 1) {
                         IconButton(
                             onClick = { viewModel.loadRiwayat() },
+                            enabled = !uiState.isLoadingRiwayat,
                             modifier = Modifier.testTag("action_refresh_history")
                         ) {
-                            Icon(imageVector = Icons.Default.Refresh, contentDescription = "Refresh Riwayat")
+                            if (uiState.isLoadingRiwayat) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(imageVector = Icons.Default.Refresh, contentDescription = "Refresh Riwayat")
+                            }
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                )
+                }
             )
         },
         bottomBar = {
-            NavigationBar(
+            HubAdaptiveNavigationBar(
                 modifier = Modifier.testTag("stock_opname_bottom_nav"),
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp,
-                windowInsets = NavigationBarDefaults.windowInsets
-            ) {
-                NavigationBarItem(
-                    selected = currentTab == 0,
-                    onClick = { currentTab = 0 },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Assignment,
-                            contentDescription = "BA PI"
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = "BA PI",
-                            fontWeight = if (currentTab == 0) FontWeight.Bold else FontWeight.Normal,
-                            fontSize = 11.5.sp
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                items = listOf(
+                    HubAdaptiveNavItem(
+                        label = "BA Setelah PI",
+                        icon = Icons.Default.Assignment,
+                        selected = currentTab == 0,
+                        testTag = "tab_ba_pi",
+                        onClick = { currentTab = 0 }
                     ),
-                    modifier = Modifier.testTag("tab_ba_pi")
-                )
-                NavigationBarItem(
-                    selected = currentTab == 1,
-                    onClick = {
-                        viewModel.loadRiwayat()
-                        currentTab = 1
-                    },
-                    icon = {
-                        BadgedBox(
-                            badge = {
-                                if (uiState.riwayatList.isNotEmpty()) {
-                                    Badge { Text("${uiState.riwayatList.size}") }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.History,
-                                contentDescription = "Riwayat"
-                            )
+                    HubAdaptiveNavItem(
+                        label = "Riwayat",
+                        icon = Icons.Default.History,
+                        selected = currentTab == 1,
+                        badgeCount = uiState.riwayatList.size,
+                        testTag = "tab_riwayat_pi",
+                        onClick = {
+                            viewModel.loadRiwayat()
+                            currentTab = 1
                         }
-                    },
-                    label = {
-                        Text(
-                            text = "Riwayat",
-                            fontWeight = if (currentTab == 1) FontWeight.Bold else FontWeight.Normal,
-                            fontSize = 11.5.sp
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
                     ),
-                    modifier = Modifier.testTag("tab_riwayat_pi")
+                    HubAdaptiveNavItem(
+                        label = "Pengaturan",
+                        icon = Icons.Default.Settings,
+                        selected = currentTab == 2,
+                        testTag = "tab_pengaturan_pi",
+                        onClick = { currentTab = 2 }
+                    )
                 )
-                NavigationBarItem(
-                    selected = currentTab == 2,
-                    onClick = { currentTab = 2 },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Pengaturan"
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = "Pengaturan",
-                            fontWeight = if (currentTab == 2) FontWeight.Bold else FontWeight.Normal,
-                            fontSize = 11.5.sp
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                    ),
-                    modifier = Modifier.testTag("tab_pengaturan_pi")
-                )
-            }
+            )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(HubCanvasBg)
                 .padding(innerPadding)
         ) {
             when (currentTab) {
@@ -286,11 +235,27 @@ fun StockOpnameMainScreen(
                             .fillMaxSize()
                             .verticalScroll(scrollState)
                     ) {
+                        AnimatedVisibility(visible = !uiState.isOnline) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(HubStatusWarningBg)
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Mode Offline — Data tetap tersimpan di Riwayat Lokal & otomatis tersinkron saat internet aktif.",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = HubStatusWarning
+                                )
+                            }
+                        }
+
                         AnimatedVisibility(visible = uiState.isEditMode) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(Color(0xFFFFF3CD))
+                                    .background(HubStatusWarningBg)
                                     .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -302,7 +267,7 @@ fun StockOpnameMainScreen(
                                     Icon(
                                         imageVector = Icons.Default.Edit,
                                         contentDescription = null,
-                                        tint = Color(0xFFD97706),
+                                        tint = HubStatusWarning,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -310,7 +275,7 @@ fun StockOpnameMainScreen(
                                         Text(
                                             text = "Mode Edit",
                                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                            color = Color(0xFF856404)
+                                            color = HubStatusWarning
                                         )
                                         Text(
                                             text = "ID: ${uiState.currentId}",
@@ -318,15 +283,17 @@ fun StockOpnameMainScreen(
                                                 fontFamily = FontFamily.Monospace,
                                                 fontSize = 11.sp
                                             ),
-                                            color = Color(0xFF856404)
+                                            color = HubStatusWarning
                                         )
                                     }
                                 }
                                 Button(
                                     onClick = { viewModel.cancelEdit() },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC3545)),
+                                    colors = ButtonDefaults.buttonColors(containerColor = HubStatusError, contentColor = Color.White),
                                     shape = RoundedCornerShape(6.dp),
-                                    modifier = Modifier.testTag("cancel_edit_button")
+                                    modifier = Modifier
+                                        .minActionHeight()
+                                        .testTag("cancel_edit_button")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
@@ -342,31 +309,32 @@ fun StockOpnameMainScreen(
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp)
+                                .padding(spec.screenPadding)
                                 .testTag("document_card"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, HubCardBorder),
+                            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp)
+                                    .padding(spec.cardPadding)
                             ) {
                                 CompanyHeader()
-                                Spacer(modifier = Modifier.height(14.dp))
+                                Spacer(modifier = Modifier.height(if (spec.isCompactPda) 10.dp else 14.dp))
                                 Text(
                                     text = StockOpnameConstants.DOC_TITLE,
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Bold,
                                         textAlign = TextAlign.Center,
                                         textDecoration = TextDecoration.Underline,
-                                        fontSize = 16.sp
+                                        fontSize = if (spec.isNarrowWidth) 14.sp else 16.sp
                                     ),
-                                    color = Color.Black,
+                                    color = HubInkPrimary,
                                     modifier = Modifier.fillMaxWidth()
                                 )
-                                Spacer(modifier = Modifier.height(18.dp))
+                                Spacer(modifier = Modifier.height(spec.sectionSpacing))
                                 MetadataSection(
                                     uiState = uiState,
                                     onOpenDatePicker = { datePickerDialog.show() },
@@ -376,10 +344,11 @@ fun StockOpnameMainScreen(
                                     onTimTokoChanged = { viewModel.onTimTokoChanged(it) },
                                     onTimICChanged = { viewModel.onTimICChanged(it) },
                                     onSpvHadirChanged = { viewModel.onSpvHadirChanged(it) },
-                                    onKeteranganSpvChanged = { viewModel.onKeteranganSpvChanged(it) }
+                                    onKeteranganSpvChanged = { viewModel.onKeteranganSpvChanged(it) },
+                                    onRefreshToko = { viewModel.refreshTokoList() }
                                 )
                                 Spacer(modifier = Modifier.height(20.dp))
-                                HorizontalDivider(color = Color(0xFFE0E0E0))
+                                HorizontalDivider(color = HubCardBorder)
                                 Spacer(modifier = Modifier.height(16.dp))
                                 SectionOneInventoryReport(
                                     stokSistemText = uiState.stokSistemText,
@@ -389,7 +358,7 @@ fun StockOpnameMainScreen(
                                     onStokHitungChanged = { viewModel.onStokHitungChanged(it) }
                                 )
                                 Spacer(modifier = Modifier.height(20.dp))
-                                HorizontalDivider(color = Color(0xFFE0E0E0))
+                                HorizontalDivider(color = HubCardBorder)
                                 Spacer(modifier = Modifier.height(16.dp))
                                 SectionTwoChecklist(
                                     checklist = uiState.checklist,
@@ -402,7 +371,7 @@ fun StockOpnameMainScreen(
                                     onRemoveLainnya = { viewModel.removeLainnyaItem(it) }
                                 )
                                 Spacer(modifier = Modifier.height(20.dp))
-                                HorizontalDivider(color = Color(0xFFE0E0E0))
+                                HorizontalDivider(color = HubCardBorder)
                                 Spacer(modifier = Modifier.height(16.dp))
                                 SectionThreeProposals(
                                     usulanItems = uiState.usulanItems,
@@ -418,27 +387,33 @@ fun StockOpnameMainScreen(
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .padding(horizontal = spec.screenPadding, vertical = 6.dp)
                                 .padding(bottom = 24.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
+                            border = BorderStroke(1.dp, HubCardBorder),
+                            shape = RoundedCornerShape(16.dp),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(14.dp),
+                                    .padding(spec.cardPadding),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Button(
-                                    onClick = { viewModel.saveCurrentRecord() },
+                                    onClick = {
+                                        val current = viewModel.getCurrentStockOpname()
+                                        viewModel.saveCurrentRecord {
+                                            PdfPrintHelper.printDocument(context, current)
+                                        }
+                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(50.dp)
-                                        .testTag("save_button"),
+                                        .testTag("print_button"),
                                     enabled = !uiState.isSaving,
-                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                    shape = RoundedCornerShape(10.dp)
+                                    colors = ButtonDefaults.buttonColors(containerColor = HubRoyalBlue),
+                                    shape = RoundedCornerShape(12.dp)
                                 ) {
                                     if (uiState.isSaving) {
                                         CircularProgressIndicator(
@@ -447,72 +422,41 @@ fun StockOpnameMainScreen(
                                             strokeWidth = 2.dp
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Menyimpan...", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                        Text("Menyimpan & Menyiapkan PDF...", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                     } else {
-                                        Icon(imageVector = Icons.Default.Save, contentDescription = null)
+                                        Icon(imageVector = Icons.Default.Print, contentDescription = null, modifier = Modifier.size(20.dp))
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = if (uiState.isEditMode) "Update Berita Acara" else "Simpan ke Database",
+                                            text = "Simpan / Cetak PDF",
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
                                 }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Button(
-                                        onClick = {
-                                            val current = viewModel.getCurrentStockOpname()
-                                            viewModel.saveCurrentRecord {
-                                                PdfPrintHelper.printDocument(context, current)
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp)
-                                            .testTag("print_button"),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF28A745)),
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Icon(imageVector = Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Cetak / PDF", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                    }
-
-                                    OutlinedButton(
-                                        onClick = {
-                                            val current = viewModel.getCurrentStockOpname()
-                                            PdfPrintHelper.sharePdf(context, current)
-                                        },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp)
-                                            .testTag("share_pdf_button"),
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Icon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Bagikan PDF", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-
-                                FilledTonalButton(
+                                OutlinedButton(
                                     onClick = {
-                                        viewModel.loadRiwayat()
-                                        currentTab = 1
+                                        val current = viewModel.getCurrentStockOpname()
+                                        if (uiState.toko.isNotBlank()) {
+                                            viewModel.saveCurrentRecord {
+                                                PdfPrintHelper.sharePdf(context, current)
+                                            }
+                                        } else {
+                                            PdfPrintHelper.sharePdf(context, current)
+                                        }
                                     },
+                                    enabled = !uiState.isSaving,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(46.dp)
-                                        .testTag("riwayat_button"),
-                                    shape = RoundedCornerShape(10.dp)
+                                        .height(48.dp)
+                                        .testTag("share_pdf_button"),
+                                    border = BorderStroke(1.dp, HubAccent.copy(alpha = 0.45f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = HubAccent),
+                                    shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Icon(imageVector = Icons.Default.History, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Riwayat Berita Acara (${uiState.riwayatList.size})", fontWeight = FontWeight.SemiBold)
+                                    Text("Bagikan PDF", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -523,8 +467,10 @@ fun StockOpnameMainScreen(
                         riwayatList = uiState.riwayatList,
                         searchQuery = uiState.riwayatQuery,
                         isLoading = uiState.isLoadingRiwayat,
+                        isOnline = uiState.isOnline,
                         onSearchChange = { viewModel.onSearchRiwayat(it) },
                         onRefresh = { viewModel.loadRiwayat() },
+                        onSyncPending = { viewModel.syncPendingRecords(silent = false) },
                         onEditRecord = { record ->
                             viewModel.loadRecordForEdit(record)
                             currentTab = 0

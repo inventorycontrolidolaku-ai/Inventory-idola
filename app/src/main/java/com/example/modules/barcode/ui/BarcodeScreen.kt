@@ -14,6 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -59,23 +62,16 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarDefaults
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -86,8 +82,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -102,10 +96,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -114,14 +110,39 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.modules.barcode.data.Item
 import com.example.modules.barcode.printer.PrinterStatus
+import com.example.modules.piglobal.util.NumericOutlinedTextField
+import com.example.ui.theme.HubAccent
+import com.example.ui.theme.HubAdaptiveNavItem
+import com.example.ui.theme.HubAdaptiveNavigationBar
+import com.example.ui.theme.HubAdaptiveTopBar
+import com.example.ui.theme.HubBlueSoft
+import com.example.ui.theme.HubCanvasBg
+import com.example.ui.theme.HubCardBorder
+import com.example.ui.theme.HubInkMuted
+import com.example.ui.theme.HubInkPrimary
+import com.example.ui.theme.HubResponsivePair
+import com.example.ui.theme.HubResponsiveThree
+import com.example.ui.theme.HubStatusError
+import com.example.ui.theme.HubStatusErrorBg
+import com.example.ui.theme.HubStatusSuccess
+import com.example.ui.theme.HubStatusSuccessBg
+import com.example.ui.theme.HubStatusWarning
+import com.example.ui.theme.HubStatusWarningBg
+import com.example.ui.theme.HubSubtleBg
+import com.example.ui.theme.HubSurfaceColor
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.hubAdaptiveDialogWidth
+import com.example.ui.theme.minActionHeight
+import com.example.ui.theme.pdaFormFieldOrder
+import com.example.ui.theme.pdaScannerEnter
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val BrandDarkBlue = Color(0xFF0F172A)
-private val BrandBlue = Color(0xFF1E3A8A)
+private val BrandDarkBlue = Color(0xFF1546B5)
+private val BrandBlue = Color(0xFF1546B5)
 private val AccentAmber = Color(0xFFD97706)
-private val SuccessGreen = Color(0xFF16A34A)
+private val SuccessGreen = Color(0xFF059669)
 
 enum class BarcodeTab(val title: String) {
     CETAK("Cetak"),
@@ -130,7 +151,6 @@ enum class BarcodeTab(val title: String) {
     SETTING("Setting")
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BarcodeScreen(
     onNavigateBack: () -> Unit,
@@ -138,6 +158,7 @@ fun BarcodeScreen(
     viewModel: BarcodeViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val spec = LocalHubViewportSpec.current
     var currentTab by remember { mutableStateOf(BarcodeTab.CETAK) }
 
     val items by viewModel.items.collectAsState()
@@ -190,29 +211,21 @@ fun BarcodeScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            when (currentTab) {
-                                BarcodeTab.CETAK -> "Cetak Label Barcode"
-                                BarcodeTab.ANTREAN -> "Antrean Cetak Barcode"
-                                BarcodeTab.BARANG -> "Master Barang & Barcode"
-                                BarcodeTab.SETTING -> "Setting Posisi & Kalibrasi"
-                            },
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                        Text(
-                            "Format 33 x 15 mm | Nama - Barcode - SKU - Harga",
-                            fontSize = 11.5.sp,
-                            color = Color.White.copy(alpha = 0.85f)
-                        )
-                    }
+            HubAdaptiveTopBar(
+                title = when (currentTab) {
+                    BarcodeTab.CETAK -> "Cetak Label Barcode"
+                    BarcodeTab.ANTREAN -> "Antrean Cetak Barcode"
+                    BarcodeTab.BARANG -> "Master Barang & Barcode"
+                    BarcodeTab.SETTING -> "Setting Posisi & Kalibrasi"
                 },
+                subtitle = "Format 33 x 15 mm | Nama - Barcode - SKU - Harga",
+                containerColor = BrandDarkBlue,
+                contentColor = Color.White,
                 navigationIcon = {
-                    IconButton(onClick = onOpenDrawer) {
+                    IconButton(
+                        onClick = onOpenDrawer,
+                        modifier = Modifier.size(44.dp)
+                    ) {
                         Icon(
                             Icons.Default.Menu,
                             contentDescription = "Buka Menu Modul",
@@ -221,14 +234,17 @@ fun BarcodeScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onNavigateBack) {
+                    IconButton(
+                        onClick = onNavigateBack,
+                        modifier = Modifier.size(44.dp)
+                    ) {
                         Icon(Icons.Default.Home, contentDescription = "Kembali ke Home", tint = Color.White)
                     }
 
                     // Printer status indicator pill
                     val (statusColor, statusText) = when (printerStatus) {
-                        is PrinterStatus.Connected -> Pair(SuccessGreen, "Terhubung")
-                        is PrinterStatus.Connecting -> Pair(AccentAmber, "Koneksi...")
+                        is PrinterStatus.Connected -> Pair(SuccessGreen, if (spec.isNarrowWidth) "OK" else "Terhubung")
+                        is PrinterStatus.Connecting -> Pair(AccentAmber, if (spec.isNarrowWidth) "..." else "Koneksi...")
                         is PrinterStatus.Error -> Pair(Color(0xFFDC2626), "Error")
                         is PrinterStatus.Disconnected -> Pair(Color.LightGray, "Putus")
                     }
@@ -242,7 +258,7 @@ fun BarcodeScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = if (spec.isNarrowWidth) 6.dp else 8.dp, vertical = 4.dp)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -250,10 +266,10 @@ fun BarcodeScreen(
                                     .clip(CircleShape)
                                     .background(statusColor)
                             )
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(if (spec.isNarrowWidth) 4.dp else 6.dp))
                             Text(
                                 statusText,
-                                fontSize = 11.sp,
+                                fontSize = if (spec.isNarrowWidth) 10.sp else 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White
                             )
@@ -261,93 +277,58 @@ fun BarcodeScreen(
                     }
 
                     if (currentTab == BarcodeTab.BARANG) {
-                        IconButton(onClick = { viewModel.syncFromGas() }, enabled = !isSyncing) {
+                        IconButton(
+                            onClick = { viewModel.syncFromGas() },
+                            enabled = !isSyncing,
+                            modifier = Modifier.size(44.dp)
+                        ) {
                             if (isSyncing) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                             } else {
                                 Icon(Icons.Default.CloudSync, contentDescription = "Sinkron GAS", tint = Color.White)
                             }
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = BrandDarkBlue)
+                }
             )
         },
         bottomBar = {
-            NavigationBar(
+            val totalQueueCount = queue.sumOf { it.copies }
+            HubAdaptiveNavigationBar(
                 modifier = Modifier.testTag("barcode_bottom_nav"),
-                containerColor = Color.White,
-                tonalElevation = 8.dp,
-                windowInsets = NavigationBarDefaults.windowInsets
-            ) {
-                // 1. Menu Cetak
-                NavigationBarItem(
-                    selected = currentTab == BarcodeTab.CETAK,
-                    onClick = { currentTab = BarcodeTab.CETAK },
-                    icon = { Icon(Icons.Default.Print, contentDescription = "Cetak") },
-                    label = { Text("Cetak", fontSize = 12.sp) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = BrandBlue,
-                        selectedTextColor = BrandBlue,
-                        indicatorColor = BrandBlue.copy(alpha = 0.12f)
+                containerColor = HubSurfaceColor,
+                items = listOf(
+                    HubAdaptiveNavItem(
+                        label = "Cetak",
+                        icon = Icons.Default.Print,
+                        selected = currentTab == BarcodeTab.CETAK,
+                        testTag = "tab_barcode_cetak",
+                        onClick = { currentTab = BarcodeTab.CETAK }
+                    ),
+                    HubAdaptiveNavItem(
+                        label = "Antrean",
+                        icon = Icons.Default.FormatListNumbered,
+                        selected = currentTab == BarcodeTab.ANTREAN,
+                        badgeCount = totalQueueCount,
+                        testTag = "tab_barcode_antrean",
+                        onClick = { currentTab = BarcodeTab.ANTREAN }
+                    ),
+                    HubAdaptiveNavItem(
+                        label = "Barang",
+                        icon = Icons.Default.Inventory2,
+                        selected = currentTab == BarcodeTab.BARANG,
+                        testTag = "tab_barcode_barang",
+                        onClick = { currentTab = BarcodeTab.BARANG }
+                    ),
+                    HubAdaptiveNavItem(
+                        label = "Setting",
+                        icon = Icons.Default.Tune,
+                        selected = currentTab == BarcodeTab.SETTING,
+                        testTag = "tab_barcode_setting",
+                        onClick = { currentTab = BarcodeTab.SETTING }
                     )
                 )
-
-                // 2. Menu Antrean
-                NavigationBarItem(
-                    selected = currentTab == BarcodeTab.ANTREAN,
-                    onClick = { currentTab = BarcodeTab.ANTREAN },
-                    icon = {
-                        val totalQueueCount = queue.sumOf { it.copies }
-                        BadgedBox(
-                            badge = {
-                                if (totalQueueCount > 0) {
-                                    Badge(
-                                        containerColor = AccentAmber,
-                                        contentColor = Color.White
-                                    ) {
-                                        Text("$totalQueueCount")
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(Icons.Default.FormatListNumbered, contentDescription = "Antrean")
-                        }
-                    },
-                    label = { Text("Antrean", fontSize = 12.sp) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = BrandBlue,
-                        selectedTextColor = BrandBlue,
-                        indicatorColor = BrandBlue.copy(alpha = 0.12f)
-                    )
-                )
-
-                // 3. Menu Barang
-                NavigationBarItem(
-                    selected = currentTab == BarcodeTab.BARANG,
-                    onClick = { currentTab = BarcodeTab.BARANG },
-                    icon = { Icon(Icons.Default.Inventory2, contentDescription = "Barang") },
-                    label = { Text("Barang", fontSize = 12.sp) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = BrandBlue,
-                        selectedTextColor = BrandBlue,
-                        indicatorColor = BrandBlue.copy(alpha = 0.12f)
-                    )
-                )
-
-                // 4. Menu Setting Posisi Label
-                NavigationBarItem(
-                    selected = currentTab == BarcodeTab.SETTING,
-                    onClick = { currentTab = BarcodeTab.SETTING },
-                    icon = { Icon(Icons.Default.Tune, contentDescription = "Setting Posisi Label") },
-                    label = { Text("Setting", fontSize = 12.sp) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = BrandBlue,
-                        selectedTextColor = BrandBlue,
-                        indicatorColor = BrandBlue.copy(alpha = 0.12f)
-                    )
-                )
-            }
+            )
         },
         floatingActionButton = {
             when (currentTab) {
@@ -381,7 +362,7 @@ fun BarcodeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(Color(0xFFF8FAFC))
+                .background(HubCanvasBg)
         ) {
             when (currentTab) {
                 BarcodeTab.CETAK -> {
@@ -464,37 +445,50 @@ fun BarcodeScreen(
     // Edit Price of Queue Item Dialog
     queueItemToEditPrice?.let { item ->
         var editPriceStr by remember { mutableStateOf(item.price.toLong().toString()) }
+        val commitEditPrice = {
+            val np = editPriceStr.toDoubleOrNull() ?: item.price
+            viewModel.updateQueueItemPrice(item, np)
+            queueItemToEditPrice = null
+        }
         AlertDialog(
             onDismissRequest = { queueItemToEditPrice = null },
+            modifier = Modifier.hubAdaptiveDialogWidth(),
             title = { Text("Ubah Harga Item Antrean", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(item.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Text("SKU: ${item.sku}", fontSize = 11.sp, color = Color.Gray)
+                    Text("SKU: ${item.sku}", fontSize = 11.sp, color = HubInkMuted)
                     OutlinedTextField(
                         value = editPriceStr,
                         onValueChange = { editPriceStr = it.filter { ch -> ch.isDigit() } },
                         label = { Text("Harga Satuan Baru (Rp)") },
                         prefix = { Text("Rp ") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { commitEditPrice() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pdaScannerEnter { commitEditPrice() }
                     )
                 }
             },
             confirmButton = {
                 Button(
-                    onClick = {
-                        val np = editPriceStr.toDoubleOrNull() ?: item.price
-                        viewModel.updateQueueItemPrice(item, np)
-                        queueItemToEditPrice = null
-                    },
+                    onClick = commitEditPrice,
+                    modifier = Modifier.minActionHeight(42.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)
                 ) {
                     Text("Simpan Harga")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { queueItemToEditPrice = null }) { Text("Batal") }
+                TextButton(
+                    onClick = { queueItemToEditPrice = null },
+                    modifier = Modifier.minActionHeight(42.dp)
+                ) { Text("Batal") }
             }
         )
     }
@@ -532,6 +526,7 @@ fun BarcodeScreen(
 // =========================================================================
 // 1. TAB MENU CETAK
 // =========================================================================
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CetakTabContent(
     items: List<Item>,
@@ -547,6 +542,8 @@ private fun CetakTabContent(
     onSetProtocol: (String) -> Unit
 ) {
     val scrollState = rememberScrollState()
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
 
     var selectedItem by remember { mutableStateOf<Item?>(items.firstOrNull()) }
     var customSku by remember { mutableStateOf("") }
@@ -590,29 +587,34 @@ private fun CetakTabContent(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(spec.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(spec.itemSpacing)
     ) {
         // Printer Connection Status Card
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(2.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
+                    .padding(spec.cardPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
                     val (statusColor, statusDesc) = when (printerStatus) {
-                        is PrinterStatus.Connected -> Pair(SuccessGreen, "Printer EPPOS Terhubung")
-                        is PrinterStatus.Connecting -> Pair(AccentAmber, "Menghubungkan...")
-                        is PrinterStatus.Error -> Pair(Color.Red, "Gagal Terhubung")
-                        is PrinterStatus.Disconnected -> Pair(Color.Gray, "Printer Belum Terhubung")
+                        is PrinterStatus.Connected -> Pair(HubStatusSuccess, "Printer EPPOS Terhubung")
+                        is PrinterStatus.Connecting -> Pair(HubStatusWarning, "Menghubungkan...")
+                        is PrinterStatus.Error -> Pair(HubStatusError, "Gagal Terhubung")
+                        is PrinterStatus.Disconnected -> Pair(HubInkMuted, "Printer Belum Terhubung")
                     }
                     Box(
                         modifier = Modifier
@@ -620,24 +622,34 @@ private fun CetakTabContent(
                             .clip(CircleShape)
                             .background(statusColor)
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(8.dp))
                     Column {
-                        Text(statusDesc, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Text(
-                            "Mode: ${if (currentProtocol == "ESC_POS") "ESC1 (RPP02 / OpenLabel)" else "TSPL"} | Ukuran: ${currentLabelWidth}x${currentLabelHeight}mm",
+                            statusDesc,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = HubInkPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "Mode: ${if (currentProtocol == "ESC_POS") "ESC1 (RPP02)" else "TSPL"} | ${currentLabelWidth}x${currentLabelHeight}mm",
                             fontSize = 11.sp,
-                            color = Color.Gray
+                            color = HubInkMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
                 OutlinedButton(
                     onClick = onRequestBluetooth,
+                    modifier = Modifier.minActionHeight(42.dp),
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Icon(Icons.Default.Bluetooth, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Pilih Printer", fontSize = 11.sp)
+                    Text("Pilih", fontSize = 11.sp)
                 }
             }
         }
@@ -645,145 +657,150 @@ private fun CetakTabContent(
         // PENGATURAN PROTOKOL: MODE ESC1 (RPP02 / OPENLABEL) vs TSPL
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(2.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
+                    .padding(spec.cardPadding),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Tune, contentDescription = null, tint = BrandBlue, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Tune, contentDescription = null, tint = HubAccent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Mode Perintah Printer:", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Mode Perintah Printer:", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = HubInkPrimary)
                     }
                     Surface(
-                        color = if (currentProtocol == "ESC_POS") SuccessGreen.copy(alpha = 0.15f) else Color(0xFFEF4444).copy(alpha = 0.15f),
+                        color = if (currentProtocol == "ESC_POS") HubStatusSuccessBg else HubStatusErrorBg,
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
-                            if (currentProtocol == "ESC_POS") "ESC1 AKTIF (SESUAI OPENLABEL RPP02) ✅" else "TSPL AKTIF (BUKAN RPP02) ⚠️",
+                            if (currentProtocol == "ESC_POS") "ESC1 AKTIF (RPP02)" else "TSPL AKTIF",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                            color = if (currentProtocol == "ESC_POS") SuccessGreen else Color(0xFFDC2626),
+                            fontSize = 10.5.sp,
+                            color = if (currentProtocol == "ESC_POS") HubStatusSuccess else HubStatusError,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }
 
-                Row(
+                HubResponsivePair(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val isEsc = currentProtocol == "ESC_POS"
-                    Surface(
-                        onClick = {
-                            currentProtocol = "ESC_POS"
-                            onSetProtocol("ESC_POS")
-                        },
-                        modifier = Modifier.weight(1.15f),
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isEsc) SuccessGreen else Color(0xFFF1F5F9),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, if (isEsc) SuccessGreen else Color(0xFFCBD5E1))
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalSpacing = 8.dp,
+                    verticalSpacing = 8.dp,
+                    firstWeight = 1.15f,
+                    secondWeight = 0.85f,
+                    first = { mod ->
+                        val isEsc = currentProtocol == "ESC_POS"
+                        Surface(
+                            onClick = {
+                                currentProtocol = "ESC_POS"
+                                onSetProtocol("ESC_POS")
+                            },
+                            modifier = mod.minActionHeight(48.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isEsc) SuccessGreen else HubSubtleBg,
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, if (isEsc) SuccessGreen else HubCardBorder)
                         ) {
-                            Text(
-                                "Mode ESC1 (RPP02)",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.5.sp,
-                                color = if (isEsc) Color.White else Color.Black
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                "Sesuai OpenLabel: Gap GS FF (33x15)",
-                                fontSize = 10.sp,
-                                color = if (isEsc) Color.White.copy(alpha = 0.95f) else Color(0xFF047857),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                fontWeight = if (isEsc) FontWeight.Normal else FontWeight.SemiBold
-                            )
+                            Column(
+                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    "Mode ESC1 (RPP02)",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp,
+                                    color = if (isEsc) Color.White else HubInkPrimary
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    "Sesuai OpenLabel: Gap GS FF (33x15)",
+                                    fontSize = 10.sp,
+                                    color = if (isEsc) Color.White.copy(alpha = 0.95f) else HubStatusSuccess,
+                                    textAlign = TextAlign.Center,
+                                    fontWeight = if (isEsc) FontWeight.Normal else FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    },
+                    second = { mod ->
+                        val isTspl = currentProtocol == "TSPL"
+                        Surface(
+                            onClick = {
+                                currentProtocol = "TSPL"
+                                onSetProtocol("TSPL")
+                            },
+                            modifier = mod.minActionHeight(48.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isTspl) BrandBlue else HubSubtleBg,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isTspl) BrandBlue else HubCardBorder)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    "Mode TSPL",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    color = if (isTspl) Color.White else HubInkPrimary
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    "Hanya printer TSC / Zebra",
+                                    fontSize = 10.sp,
+                                    color = if (isTspl) Color.White.copy(alpha = 0.9f) else HubInkMuted,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
-
-                    val isTspl = currentProtocol == "TSPL"
-                    Surface(
-                        onClick = {
-                            currentProtocol = "TSPL"
-                            onSetProtocol("TSPL")
-                        },
-                        modifier = Modifier.weight(0.85f),
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isTspl) BrandBlue else Color(0xFFF8FAFC),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (isTspl) BrandBlue else Color(0xFFCBD5E1))
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                "Mode TSPL",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                color = if (isTspl) Color.White else Color.DarkGray
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                "Hanya printer TSC / Zebra",
-                                fontSize = 10.sp,
-                                color = if (isTspl) Color.White.copy(alpha = 0.9f) else Color.Gray,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                            )
-                        }
-                    }
-                }
+                )
 
                 if (currentProtocol == "ESC_POS") {
                     Surface(
-                        color = Color(0xFFECFDF5),
+                        color = HubStatusSuccessBg,
                         shape = RoundedCornerShape(8.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFA7F3D0))
+                        border = androidx.compose.foundation.BorderStroke(1.dp, HubStatusSuccess.copy(alpha = 0.4f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Check, contentDescription = null, tint = HubStatusSuccess, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 "Mode ESC1 Aktif (RPP02): Layout vertikal dipadatkan ke 15mm dengan perintah GS FF. Printer RPP02 akan berhenti pas tepat di celah gap stiker, tidak akan lompat 1,5 label lagi!",
                                 fontSize = 11.sp,
-                                color = Color(0xFF065F46),
+                                color = HubInkPrimary,
                                 lineHeight = 15.sp
                             )
                         }
                     }
                 } else {
                     Surface(
-                        color = Color(0xFFFFFBEB),
+                        color = HubStatusWarningBg,
                         shape = RoundedCornerShape(8.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFDE68A))
+                        border = androidx.compose.foundation.BorderStroke(1.dp, HubStatusWarning.copy(alpha = 0.45f))
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Info, contentDescription = null, tint = HubStatusWarning, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Peringatan Printer RPP02:", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = Color(0xFF92400E))
+                                Text("Peringatan Printer RPP02:", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = HubStatusWarning)
                             }
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 "Printer RPP02 Anda tidak mendukung TSPL (akan keluar/menggulung banyak kertas). Silakan klik tombol 'Mode ESC1 (RPP02)' di sebelah kiri agar cetak normal sesuai OpenLabel!",
                                 fontSize = 10.5.sp,
-                                color = Color(0xFF78350F),
+                                color = HubInkPrimary,
                                 lineHeight = 15.sp
                             )
                             Spacer(Modifier.height(6.dp))
@@ -810,14 +827,14 @@ private fun CetakTabContent(
         // Quick Label Size Selector & Anti-Lompat Label Card
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(2.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
+                    .padding(spec.cardPadding),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
@@ -825,13 +842,14 @@ private fun CetakTabContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Pilih Ukuran Kertas Roll:", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                    Text("${currentLabelWidth} x ${currentLabelHeight} mm", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = BrandBlue)
+                    Text("Pilih Ukuran Kertas Roll:", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = HubInkPrimary)
+                    Text("${currentLabelWidth} x ${currentLabelHeight} mm", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = HubAccent)
                 }
 
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf(
                         Pair(33, 15) to "33x15 mm (Standar)",
@@ -846,21 +864,21 @@ private fun CetakTabContent(
                                 currentLabelHeight = dim.second
                                 preferences.markSizeExplicitlySet(dim.first, dim.second)
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.minActionHeight(40.dp),
                             shape = RoundedCornerShape(6.dp),
-                            color = if (isSelected) BrandBlue else Color(0xFFF1F5F9),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) BrandBlue else Color(0xFFCBD5E1))
+                            color = if (isSelected) BrandBlue else HubSubtleBg,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) BrandBlue else HubCardBorder)
                         ) {
                             Box(
-                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     label,
-                                    fontSize = 10.sp,
+                                    fontSize = 10.5.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else Color.Black,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    color = if (isSelected) Color.White else HubInkPrimary,
+                                    textAlign = TextAlign.Center,
                                     maxLines = 1
                                 )
                             }
@@ -871,9 +889,9 @@ private fun CetakTabContent(
                 // Anti-Lompat Label Status & Quick Fix
                 if (currentLabelHeight > 15) {
                     Surface(
-                        color = Color(0xFFFEF3C7),
+                        color = HubStatusWarningBg,
                         shape = RoundedCornerShape(8.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B))
+                        border = androidx.compose.foundation.BorderStroke(1.dp, HubStatusWarning.copy(alpha = 0.55f))
                     ) {
                         Column(
                             modifier = Modifier
@@ -882,19 +900,19 @@ private fun CetakTabContent(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Info, contentDescription = null, tint = HubStatusWarning, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     "Printer Melompat 2 Label ke Bawah?",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
-                                    color = Color(0xFF92400E)
+                                    color = HubStatusWarning
                                 )
                             }
                             Text(
                                 "Jika kertas roll Anda berukuran 33x15 mm (standar), ukuran ${currentLabelHeight}mm di sistem membuat printer menggulung 2 label sekaligus. Tekan tombol di bawah untuk memperbaikinya.",
                                 fontSize = 11.sp,
-                                color = Color(0xFF78350F)
+                                color = HubInkPrimary
                             )
                             Button(
                                 onClick = {
@@ -902,7 +920,7 @@ private fun CetakTabContent(
                                     currentLabelHeight = 15
                                     onResetToStandard()
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
+                                colors = ButtonDefaults.buttonColors(containerColor = AccentAmber),
                                 shape = RoundedCornerShape(6.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                 modifier = Modifier.fillMaxWidth()
@@ -915,9 +933,9 @@ private fun CetakTabContent(
                     }
                 } else {
                     Surface(
-                        color = Color(0xFFECFDF5),
+                        color = HubStatusSuccessBg,
                         shape = RoundedCornerShape(8.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF10B981))
+                        border = androidx.compose.foundation.BorderStroke(1.dp, HubStatusSuccess.copy(alpha = 0.5f))
                     ) {
                         Row(
                             modifier = Modifier
@@ -927,54 +945,59 @@ private fun CetakTabContent(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Check, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Check, contentDescription = null, tint = HubStatusSuccess, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Anti-Lompat Aktif (33x15 mm, TEAR OFF)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF065F46))
+                                Text("Anti-Lompat Aktif (33x15 mm, TEAR OFF)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = HubStatusSuccess)
                             }
                             TextButton(
                                 onClick = onResetToStandard,
                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                             ) {
-                                Text("Kalibrasi Ulang", fontSize = 11.sp, color = SuccessGreen, fontWeight = FontWeight.Bold)
+                                Text("Kalibrasi Ulang", fontSize = 11.sp, color = HubStatusSuccess, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
 
                 // Action buttons: Kalibrasi Sensor & Feed 1x to fix skipping
-                Row(
+                HubResponsivePair(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onCalibrateSensor,
-                        modifier = Modifier.weight(1.2f),
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(15.dp), tint = BrandBlue)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Kalibrasi Sensor", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    horizontalSpacing = 8.dp,
+                    verticalSpacing = 8.dp,
+                    firstWeight = 1.2f,
+                    secondWeight = 1f,
+                    first = { mod ->
+                        OutlinedButton(
+                            onClick = onCalibrateSensor,
+                            modifier = mod.minActionHeight(42.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(15.dp), tint = HubAccent)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Kalibrasi Sensor", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    },
+                    second = { mod ->
+                        OutlinedButton(
+                            onClick = onFeedOneLabel,
+                            modifier = mod.minActionHeight(42.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(15.dp), tint = SuccessGreen)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Uji Feed 1x", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
-
-                    OutlinedButton(
-                        onClick = onFeedOneLabel,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(15.dp), tint = SuccessGreen)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Uji Feed 1x", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
+                )
             }
         }
 
         // Live Realistic Preview
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(2.dp)
         ) {
@@ -989,15 +1012,15 @@ private fun CetakTabContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Pratinjau Label ${currentLabelWidth} x ${currentLabelHeight} mm", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Pratinjau Label ${currentLabelWidth} x ${currentLabelHeight} mm", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = HubInkPrimary)
                     Surface(
-                        color = Color(0xFFEFF6FF),
+                        color = HubBlueSoft,
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
                             "Offset: X ${preferences.offsetX}mm, Y ${preferences.offsetY}mm",
                             fontSize = 11.sp,
-                            color = BrandBlue,
+                            color = HubAccent,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -1069,15 +1092,15 @@ private fun CetakTabContent(
         // Selection & Editable Price Controls
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(2.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(spec.cardPadding),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1087,10 +1110,15 @@ private fun CetakTabContent(
                     Text(
                         if (isCustomMode) "Input Label Manual" else "Pilih Produk dari Master",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
+                        fontSize = 14.sp,
+                        color = HubInkPrimary,
+                        modifier = Modifier.weight(1f)
                     )
-                    TextButton(onClick = { isCustomMode = !isCustomMode }) {
-                        Text(if (isCustomMode) "Pilih dari Master" else "Mode Manual", fontSize = 12.sp)
+                    TextButton(
+                        onClick = { isCustomMode = !isCustomMode },
+                        modifier = Modifier.minActionHeight(40.dp)
+                    ) {
+                        Text(if (isCustomMode) "Pilih Master" else "Mode Manual", fontSize = 12.sp)
                     }
                 }
 
@@ -1100,66 +1128,80 @@ private fun CetakTabContent(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("Belum ada master barang.", fontSize = 12.sp, color = Color.Gray)
+                            Text("Belum ada master barang.", fontSize = 12.sp, color = HubInkMuted)
                             Spacer(Modifier.height(6.dp))
                             Button(
                                 onClick = onGoToBarang,
+                                modifier = Modifier.minActionHeight(42.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)
                             ) {
                                 Text("Buka Menu Barang")
                             }
                         }
+                    } else {
                         var pdaSearchInput by remember { mutableStateOf("") }
+                        val submitPdaBarcode = {
+                            val q = pdaSearchInput.trim()
+                            if (q.isNotBlank()) {
+                                val matched = items.firstOrNull {
+                                    it.barcode.equals(q, ignoreCase = true) ||
+                                        it.sku.equals(q, ignoreCase = true) ||
+                                        it.effectiveBarcode.equals(q, ignoreCase = true)
+                                } ?: items.firstOrNull {
+                                    it.name.contains(q, ignoreCase = true) ||
+                                        it.sku.contains(q, ignoreCase = true) ||
+                                        it.barcode.contains(q, ignoreCase = true)
+                                }
+                                if (matched != null) {
+                                    selectedItem = matched
+                                    pdaSearchInput = ""
+                                }
+                                focusManager.clearFocus()
+                            }
+                        }
                         OutlinedTextField(
                             value = pdaSearchInput,
                             onValueChange = { input ->
                                 pdaSearchInput = input
                                 val matched = items.firstOrNull {
                                     it.barcode.equals(input.trim(), ignoreCase = true) ||
-                                    it.sku.equals(input.trim(), ignoreCase = true) ||
-                                    it.effectiveBarcode.equals(input.trim(), ignoreCase = true)
+                                        it.sku.equals(input.trim(), ignoreCase = true) ||
+                                        it.effectiveBarcode.equals(input.trim(), ignoreCase = true)
                                 }
                                 if (matched != null) {
                                     selectedItem = matched
                                 }
                             },
                             label = { Text("Scan Barcode PDA / Cari Barang") },
-                            placeholder = { Text("Arahkan scanner PDA ke stiker barcode...") },
-                            leadingIcon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = BrandBlue) },
+                            placeholder = { Text("Scan stiker barcode atau ketik SKU...") },
+                            leadingIcon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = HubAccent) },
                             trailingIcon = {
                                 if (pdaSearchInput.isNotBlank()) {
-                                    IconButton(onClick = { pdaSearchInput = "" }) {
+                                    IconButton(
+                                        onClick = { pdaSearchInput = "" },
+                                        modifier = Modifier.size(44.dp)
+                                    ) {
                                         Icon(Icons.Default.Clear, contentDescription = "Clear")
                                     }
                                 }
                             },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(
-                                onDone = {
-                                    val matched = items.firstOrNull {
-                                        it.barcode.equals(pdaSearchInput.trim(), ignoreCase = true) ||
-                                        it.sku.equals(pdaSearchInput.trim(), ignoreCase = true) ||
-                                        it.effectiveBarcode.equals(pdaSearchInput.trim(), ignoreCase = true)
-                                    }
-                                    if (matched != null) {
-                                        selectedItem = matched
-                                        pdaSearchInput = ""
-                                    }
-                                }
-                            ),
-                            modifier = Modifier.fillMaxWidth()
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { submitPdaBarcode() }),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .pdaScannerEnter { submitPdaBarcode() }
                         )
 
-                        Text("Barang Terpilih:", fontSize = 12.sp, color = Color.Gray)
+                        Text("Barang Terpilih:", fontSize = 12.sp, color = HubInkMuted)
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFF1F5F9),
+                            color = HubSubtleBg,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                Text(activeItem.name, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text("SKU: ${activeItem.sku} | Barcode: ${activeItem.effectiveBarcode}", fontSize = 11.sp, color = Color.DarkGray)
+                                Text(activeItem.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = HubInkPrimary)
+                                Text("SKU: ${activeItem.sku} | Barcode: ${activeItem.effectiveBarcode}", fontSize = 11.sp, color = HubInkMuted)
                             }
                         }
                     }
@@ -1169,38 +1211,49 @@ private fun CetakTabContent(
                         onValueChange = { customName = it },
                         label = { Text("1. Nama Barang (Paling Atas)") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pdaFormFieldOrder(focusManager)
                     )
                     OutlinedTextField(
                         value = customBarcode,
                         onValueChange = { customBarcode = it },
                         label = { Text("2. Nilai Barcode Scan") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pdaFormFieldOrder(focusManager)
                     )
                     OutlinedTextField(
                         value = customSku,
                         onValueChange = { customSku = it },
                         label = { Text("3. Kode SKU (Di Bawah Barcode)") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pdaFormFieldOrder(focusManager)
                     )
                 }
 
                 // ==========================================
                 // HARGA BISA DI RUBAH JIKA TIDAK SESUAI
                 // ==========================================
-                OutlinedTextField(
+                NumericOutlinedTextField(
                     value = customPriceStr,
-                    onValueChange = { customPriceStr = it.filter { ch -> ch.isDigit() } },
+                    onValueChange = { customPriceStr = it },
+                    separator = '.',
                     label = { Text("4. Harga Satuan (Bisa Dirubah)") },
                     placeholder = { Text("Ketik harga baru jika tidak sesuai...") },
-                    singleLine = true,
-                    prefix = { Text("Rp ", fontWeight = FontWeight.Bold, color = AccentAmber) },
+                    prefix = { Text("Rp ", fontWeight = FontWeight.Bold, color = HubStatusWarning) },
                     supportingText = {
-                        Text("Harga dapat dirubah langsung sebelum dicetak atau ditambahkan ke antrean", color = BrandBlue, fontSize = 11.sp)
+                        Text("Harga dapat dirubah langsung sebelum dicetak atau ditambahkan ke antrean", color = HubAccent, fontSize = 11.sp)
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager, moveNextOnEnter = false)
                 )
 
                 // Quantity selector
@@ -1213,20 +1266,20 @@ private fun CetakTabContent(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(
                             onClick = { if (copies > 1) copies-- },
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(44.dp),
                             contentPadding = PaddingValues(0.dp)
                         ) {
                             Text("-", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
                         Text(
                             "$copies",
-                            modifier = Modifier.padding(horizontal = 14.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
                         OutlinedButton(
                             onClick = { copies++ },
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(44.dp),
                             contentPadding = PaddingValues(0.dp)
                         ) {
                             Text("+", fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -1235,31 +1288,34 @@ private fun CetakTabContent(
                 }
 
                 // Action Buttons: Print Now & Add to Queue
-                Row(
+                HubResponsivePair(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { onAddToQueue(activeItem, copies) },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Ke Antrean", fontSize = 12.sp)
+                    horizontalSpacing = 10.dp,
+                    verticalSpacing = 8.dp,
+                    first = { mod ->
+                        OutlinedButton(
+                            onClick = { onAddToQueue(activeItem, copies) },
+                            modifier = mod.minActionHeight(44.dp),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Ke Antrean", fontSize = 12.sp)
+                        }
+                    },
+                    second = { mod ->
+                        Button(
+                            onClick = { onDirectPrint(activeItem, copies, currentPrice) },
+                            colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
+                            modifier = mod.minActionHeight(44.dp),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Cetak Sekarang", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
-
-                    Button(
-                        onClick = { onDirectPrint(activeItem, copies, currentPrice) },
-                        colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Cetak Sekarang", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+                )
             }
         }
     }
@@ -1279,37 +1335,40 @@ private fun AntreanTabContent(
     onPrintSingle: (Item, Int) -> Unit,
     onGoToBarang: () -> Unit
 ) {
+    val spec = LocalHubViewportSpec.current
     if (queue.isEmpty()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(spec.screenPadding),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
                     Icons.Default.FormatListNumbered,
                     contentDescription = null,
-                    modifier = Modifier.size(54.dp),
-                    tint = Color.LightGray
+                    modifier = Modifier.size(if (spec.isCompactPda) 42.dp else 54.dp),
+                    tint = HubInkMuted.copy(alpha = 0.5f)
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     "Antrean Cetak Masih Kosong",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = Color.DarkGray
+                    fontSize = 15.sp,
+                    color = HubInkPrimary,
+                    textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Pilih barang dari menu 'Barang' atau masukkan di menu 'Cetak' untuk mengantrekan pencetakan label.",
                     fontSize = 12.sp,
-                    color = Color.Gray,
+                    color = HubInkMuted,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
                 Button(
                     onClick = onGoToBarang,
+                    modifier = Modifier.minActionHeight(44.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)
                 ) {
                     Icon(Icons.Default.Inventory2, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1322,49 +1381,54 @@ private fun AntreanTabContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .padding(horizontal = spec.screenPadding, vertical = spec.itemSpacing)
         ) {
             // Header Stats Card
             val totalCopies = queue.sumOf { it.copies }
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFEFF6FF)),
+                colors = CardDefaults.cardColors(containerColor = HubBlueSoft),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(spec.cardPadding),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    ) {
                         Text(
                             "${queue.size} Jenis Produk ($totalCopies Label)",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            color = BrandBlue
+                            fontSize = if (spec.isCompactPda) 13.5.sp else 15.sp,
+                            color = HubAccent
                         )
                         Text(
                             "Ketuk harga untuk merubah jika tidak sesuai",
                             fontSize = 11.sp,
-                            color = Color.DarkGray
+                            color = HubInkMuted
                         )
                     }
 
                     OutlinedButton(
                         onClick = onClearQueue,
+                        modifier = Modifier.minActionHeight(42.dp),
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.Red)
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(14.dp), tint = HubStatusError)
                         Spacer(Modifier.width(4.dp))
-                        Text("Kosongkan", fontSize = 11.sp, color = Color.Red)
+                        Text("Kosongkan", fontSize = 11.sp, color = HubStatusError)
                     }
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(spec.itemSpacing))
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -1374,82 +1438,117 @@ private fun AntreanTabContent(
                 items(queue, key = { it.item.id }) { qItem ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
                         shape = RoundedCornerShape(10.dp),
                         elevation = CardDefaults.cardElevation(1.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                        val infoBlock: @Composable (Modifier) -> Unit = { mod ->
+                            Column(modifier = mod) {
                                 Text(
                                     qItem.item.name,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    maxLines = if (spec.isNarrowWidth) 2 else 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = HubInkPrimary
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     "SKU: ${qItem.item.sku} | BC: ${qItem.item.effectiveBarcode}",
                                     fontSize = 11.sp,
-                                    color = Color.DarkGray,
-                                    fontFamily = FontFamily.Monospace
+                                    color = HubInkMuted,
+                                    fontFamily = FontFamily.Monospace,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.clickable { onEditPrice(qItem.item) }
+                                    modifier = Modifier
+                                        .minActionHeight(36.dp)
+                                        .clickable { onEditPrice(qItem.item) }
                                 ) {
                                     Text(
                                         formatRupiah(qItem.item.price),
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = AccentAmber
+                                        color = HubStatusWarning
                                     )
                                     Spacer(Modifier.width(4.dp))
                                     Icon(
                                         Icons.Default.Edit,
                                         contentDescription = "Ubah Harga",
-                                        tint = BrandBlue,
+                                        tint = HubAccent,
                                         modifier = Modifier.size(13.dp)
                                     )
                                 }
                             }
+                        }
 
-                            // Copies controls
+                        val controlsBlock: @Composable () -> Unit = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 OutlinedButton(
                                     onClick = { onUpdateCopies(qItem.item, qItem.copies - 1) },
-                                    modifier = Modifier.size(32.dp),
+                                    modifier = Modifier.size(44.dp),
                                     contentPadding = PaddingValues(0.dp)
                                 ) {
-                                    Text("-", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text("-", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Text(
                                     "${qItem.copies}",
                                     modifier = Modifier.padding(horizontal = 6.dp),
                                     fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    color = HubInkPrimary
                                 )
                                 OutlinedButton(
                                     onClick = { onUpdateCopies(qItem.item, qItem.copies + 1) },
-                                    modifier = Modifier.size(32.dp),
+                                    modifier = Modifier.size(44.dp),
                                     contentPadding = PaddingValues(0.dp)
                                 ) {
-                                    Text("+", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text("+", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 }
-                                IconButton(onClick = { onPrintSingle(qItem.item, qItem.copies) }) {
-                                    Icon(Icons.Default.Print, contentDescription = "Cetak", tint = SuccessGreen)
+                                IconButton(
+                                    onClick = { onPrintSingle(qItem.item, qItem.copies) },
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Icon(Icons.Default.Print, contentDescription = "Cetak", tint = HubStatusSuccess)
                                 }
-                                IconButton(onClick = { onRemoveItem(qItem.item) }) {
-                                    Icon(Icons.Default.Clear, contentDescription = "Hapus", tint = Color.Gray)
+                                IconButton(
+                                    onClick = { onRemoveItem(qItem.item) },
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Icon(Icons.Default.Clear, contentDescription = "Hapus", tint = HubInkMuted)
                                 }
+                            }
+                        }
+
+                        if (spec.isNarrowWidth) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(spec.cardPadding),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                infoBlock(Modifier.fillMaxWidth())
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    controlsBlock()
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(spec.cardPadding),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                infoBlock(Modifier.weight(1f))
+                                controlsBlock()
                             }
                         }
                     }
@@ -1462,6 +1561,7 @@ private fun AntreanTabContent(
 // =========================================================================
 // 3. TAB MENU BARANG
 // =========================================================================
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BarangTabContent(
     items: List<Item>,
@@ -1475,54 +1575,69 @@ private fun BarangTabContent(
     onSyncGas: () -> Unit,
     onAddItem: () -> Unit
 ) {
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
     Column(modifier = Modifier.fillMaxSize()) {
         // Search Bar & Stats Header
         Surface(
-            color = Color.White,
+            color = HubSurfaceColor,
             shadowElevation = 2.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchChanged,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .pdaScannerEnter { focusManager.clearFocus() }
                         .testTag("input_search_barcode_item"),
                     placeholder = { Text("Cari SKU, Barcode, atau Nama Produk…", fontSize = 13.sp) },
                     leadingIcon = {
-                        Icon(Icons.Default.Search, contentDescription = null, tint = Color.Gray)
+                        Icon(Icons.Default.Search, contentDescription = null, tint = HubInkMuted)
                     },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { onSearchChanged("") }) {
+                            IconButton(
+                                onClick = { onSearchChanged("") },
+                                modifier = Modifier.size(44.dp)
+                            ) {
                                 Icon(Icons.Default.Clear, contentDescription = "Hapus teks")
                             }
                         }
                     },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                     shape = RoundedCornerShape(10.dp)
                 )
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
 
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
                         "Total: ${items.size} barang terdaftar",
                         fontSize = 11.5.sp,
-                        color = Color.Gray
+                        color = HubInkMuted,
+                        modifier = Modifier.padding(vertical = 8.dp)
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = onSyncGas) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(
+                            onClick = onSyncGas,
+                            modifier = Modifier.minActionHeight(40.dp)
+                        ) {
                             Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Sinkron GAS", fontSize = 12.sp)
                         }
-                        TextButton(onClick = onAddItem) {
+                        TextButton(
+                            onClick = onAddItem,
+                            modifier = Modifier.minActionHeight(40.dp)
+                        ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Tambah", fontSize = 12.sp)
@@ -1537,27 +1652,29 @@ private fun BarangTabContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(24.dp),
+                    .padding(spec.screenPadding),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.Inventory2, contentDescription = null, modifier = Modifier.size(48.dp), tint = Color.LightGray)
-                    Spacer(Modifier.height(12.dp))
+                    Icon(Icons.Default.Inventory2, contentDescription = null, modifier = Modifier.size(44.dp), tint = HubInkMuted.copy(alpha = 0.5f))
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         if (searchQuery.isBlank()) "Belum ada item master tersimpan" else "Item tidak ditemukan",
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.DarkGray
+                        color = HubInkPrimary,
+                        textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Ketuk 'Tambah' untuk menambah manual atau 'Sinkron GAS' dari Google Sheets",
                         fontSize = 12.sp,
-                        color = Color.Gray,
+                        color = HubInkMuted,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = onSyncGas,
+                        modifier = Modifier.minActionHeight(44.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1569,7 +1686,7 @@ private fun BarangTabContent(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 80.dp),
+                contentPadding = PaddingValues(start = spec.screenPadding, end = spec.screenPadding, top = 8.dp, bottom = 80.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(items, key = { it.id }) { item ->
@@ -1601,6 +1718,8 @@ private fun SettingPosisiLabelTabContent(
     onResetToStandard: () -> Unit,
     onSetProtocol: (String) -> Unit
 ) {
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
 
     var storeHeader by remember { mutableStateOf(preferences.storeHeader) }
@@ -1640,8 +1759,8 @@ private fun SettingPosisiLabelTabContent(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(spec.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(spec.itemSpacing)
     ) {
         if (saveNotification) {
             Surface(
@@ -1666,18 +1785,18 @@ private fun SettingPosisiLabelTabContent(
         // Format: Nama barang -> Barcode scan -> SKU -> Harga (Besar & Jelas)
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(2.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(spec.cardPadding),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("Pratinjau Posisi Kalibrasi Label", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text("Ukuran Fisik: ${labelWidth} x ${labelHeight} mm", fontSize = 11.5.sp, color = Color.Gray)
+                Text("Pratinjau Posisi Kalibrasi Label", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = HubInkPrimary)
+                Text("Ukuran Fisik: ${labelWidth} x ${labelHeight} mm", fontSize = 11.5.sp, color = HubInkMuted)
 
                 Spacer(Modifier.height(14.dp))
 
@@ -1739,7 +1858,7 @@ private fun SettingPosisiLabelTabContent(
                 Text(
                     "Garis biru mensimulasikan batas fisik label ${labelWidth}x${labelHeight}mm",
                     fontSize = 11.sp,
-                    color = Color.Gray
+                    color = HubInkMuted
                 )
             }
         }
@@ -1747,21 +1866,21 @@ private fun SettingPosisiLabelTabContent(
         // 2. Setting Posisi (Offset X & Y)
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(2.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(spec.cardPadding),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Kalibrasi Posisi Label (Offset)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Kalibrasi Posisi Label (Offset)", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = HubInkPrimary)
                 Text(
                     "Geser nilai offset bila hasil cetak terlalu ke kiri/kanan atau atas/bawah pada printer EPPOS.",
                     fontSize = 12.sp,
-                    color = Color.DarkGray
+                    color = HubInkMuted
                 )
 
                 // Offset Horizontal X
@@ -1770,11 +1889,11 @@ private fun SettingPosisiLabelTabContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Offset Horizontal (X):", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Offset Horizontal (X):", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HubInkPrimary)
                     Text(
                         "${offsetX.roundToInt()} mm (${if (offsetX.roundToInt() > 0) "Kanan" else if (offsetX.roundToInt() < 0) "Kiri" else "Pas"})",
                         fontWeight = FontWeight.Bold,
-                        color = BrandBlue,
+                        color = HubAccent,
                         fontSize = 13.sp
                     )
                 }
@@ -1794,11 +1913,11 @@ private fun SettingPosisiLabelTabContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Offset Vertikal (Y):", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Offset Vertikal (Y):", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HubInkPrimary)
                     Text(
                         "${offsetY.roundToInt()} mm (${if (offsetY.roundToInt() > 0) "Bawah" else if (offsetY.roundToInt() < 0) "Atas" else "Pas"})",
                         fontWeight = FontWeight.Bold,
-                        color = BrandBlue,
+                        color = HubAccent,
                         fontSize = 13.sp
                     )
                 }
@@ -1816,11 +1935,14 @@ private fun SettingPosisiLabelTabContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    TextButton(onClick = {
-                        offsetX = 0f
-                        offsetY = 0f
-                        saveNotification = false
-                    }) {
+                    TextButton(
+                        onClick = {
+                            offsetX = 0f
+                            offsetY = 0f
+                            saveNotification = false
+                        },
+                        modifier = Modifier.minActionHeight(42.dp)
+                    ) {
                         Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Reset Posisi (0, 0)", fontSize = 12.sp)
@@ -1832,21 +1954,21 @@ private fun SettingPosisiLabelTabContent(
         // 3. Setting Ukuran Barcode & Font
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(2.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(spec.cardPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Pengaturan Ukuran Barcode & Font", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Pengaturan Ukuran Barcode & Font", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = HubInkPrimary)
                 Text(
                     "Tingkatkan tinggi barcode agar mudah di-scan dan perbesar font agar terbaca jelas.",
                     fontSize = 12.sp,
-                    color = Color.DarkGray
+                    color = HubInkMuted
                 )
 
                 // Tinggi Barcode Slider
@@ -1855,11 +1977,11 @@ private fun SettingPosisiLabelTabContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Tinggi Barcode:", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Tinggi Barcode:", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HubInkPrimary)
                     Text(
                         "${barcodeHeightDots.roundToInt()} dots (${if (barcodeHeightDots.roundToInt() >= 62) "Ekstra Besar" else if (barcodeHeightDots.roundToInt() >= 52) "Besar (Default)" else "Standar"})",
                         fontWeight = FontWeight.Bold,
-                        color = BrandBlue,
+                        color = HubAccent,
                         fontSize = 13.sp
                     )
                 }
@@ -1874,57 +1996,106 @@ private fun SettingPosisiLabelTabContent(
                 )
 
                 // Ukuran Font Selection
-                Text("Tingkat Ukuran Huruf (Font):", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(
-                        Pair(1, "Standar"),
-                        Pair(2, "Besar (Rekomendasi)"),
-                        Pair(3, "Ekstra Besar")
-                    ).forEach { (level, title) ->
+                Text("Tingkat Ukuran Huruf (Font):", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HubInkPrimary)
+                val fontOptions = listOf(
+                    Pair(1, "Standar"),
+                    Pair(2, "Besar (Rekomendasi)"),
+                    Pair(3, "Ekstra Besar")
+                )
+                HubResponsiveThree(
+                    first = { mod ->
+                        val (level, title) = fontOptions[0]
                         val isSelected = fontSizeLevel == level
                         Surface(
                             onClick = {
                                 fontSizeLevel = level
                                 saveNotification = false
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = mod.minActionHeight(42.dp),
                             shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) BrandBlue else Color(0xFFF1F5F9),
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                if (isSelected) BrandBlue else Color(0xFFCBD5E1)
-                            )
+                            color = if (isSelected) BrandBlue else HubSubtleBg,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) BrandBlue else HubCardBorder)
                         ) {
                             Box(
-                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     title,
                                     fontSize = 11.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else Color.Black,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    color = if (isSelected) Color.White else HubInkPrimary,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    },
+                    second = { mod ->
+                        val (level, title) = fontOptions[1]
+                        val isSelected = fontSizeLevel == level
+                        Surface(
+                            onClick = {
+                                fontSizeLevel = level
+                                saveNotification = false
+                            },
+                            modifier = mod.minActionHeight(42.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isSelected) BrandBlue else HubSubtleBg,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) BrandBlue else HubCardBorder)
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    title,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) Color.White else HubInkPrimary,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    },
+                    third = { mod ->
+                        val (level, title) = fontOptions[2]
+                        val isSelected = fontSizeLevel == level
+                        Surface(
+                            onClick = {
+                                fontSizeLevel = level
+                                saveNotification = false
+                            },
+                            modifier = mod.minActionHeight(42.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isSelected) BrandBlue else HubSubtleBg,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) BrandBlue else HubCardBorder)
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    title,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) Color.White else HubInkPrimary,
+                                    textAlign = TextAlign.Center
                                 )
                             }
                         }
                     }
-                }
+                )
 
                 // Presets Ukuran Label
-                Text("Preset Ukuran Kertas Label:", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(
-                        Triple(33, 15, "33x15 mm (Standar)"),
-                        Triple(40, 30, "40x30 mm"),
-                        Triple(50, 30, "50x30 mm")
-                    ).forEach { (w, h, label) ->
+                Text("Preset Ukuran Kertas Label:", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HubInkPrimary)
+                val sizePresets = listOf(
+                    Triple(33, 15, "33x15 mm (Standar)"),
+                    Triple(40, 30, "40x30 mm"),
+                    Triple(50, 30, "50x30 mm")
+                )
+                HubResponsiveThree(
+                    first = { mod ->
+                        val (w, h, label) = sizePresets[0]
                         val isSelected = labelWidth == w && labelHeight == h
                         OutlinedButton(
                             onClick = {
@@ -1932,38 +2103,70 @@ private fun SettingPosisiLabelTabContent(
                                 labelHeight = h
                                 saveNotification = false
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = mod.minActionHeight(42.dp),
                             shape = RoundedCornerShape(8.dp),
-                            colors = if (isSelected) ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFFEFF6FF)) else ButtonDefaults.outlinedButtonColors()
+                            colors = if (isSelected) ButtonDefaults.outlinedButtonColors(containerColor = HubBlueSoft) else ButtonDefaults.outlinedButtonColors()
+                        ) {
+                            Text(label, fontSize = 11.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    },
+                    second = { mod ->
+                        val (w, h, label) = sizePresets[1]
+                        val isSelected = labelWidth == w && labelHeight == h
+                        OutlinedButton(
+                            onClick = {
+                                labelWidth = w
+                                labelHeight = h
+                                saveNotification = false
+                            },
+                            modifier = mod.minActionHeight(42.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = if (isSelected) ButtonDefaults.outlinedButtonColors(containerColor = HubBlueSoft) else ButtonDefaults.outlinedButtonColors()
+                        ) {
+                            Text(label, fontSize = 11.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    },
+                    third = { mod ->
+                        val (w, h, label) = sizePresets[2]
+                        val isSelected = labelWidth == w && labelHeight == h
+                        OutlinedButton(
+                            onClick = {
+                                labelWidth = w
+                                labelHeight = h
+                                saveNotification = false
+                            },
+                            modifier = mod.minActionHeight(42.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = if (isSelected) ButtonDefaults.outlinedButtonColors(containerColor = HubBlueSoft) else ButtonDefaults.outlinedButtonColors()
                         ) {
                             Text(label, fontSize = 11.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
                         }
                     }
-                }
+                )
             }
         }
 
         // 4. Card Solusi Anti-Lompat Label & Kalibrasi Sensor
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(2.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(spec.cardPadding),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Settings, contentDescription = null, tint = BrandBlue, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Settings, contentDescription = null, tint = HubAccent, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Solusi Printer Melompat Label & Kalibrasi Sensor", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Solusi Printer Melompat Label & Kalibrasi Sensor", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = HubInkPrimary)
                 }
 
                 Surface(
-                    color = Color(0xFFEFF6FF),
+                    color = HubBlueSoft,
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Column(
@@ -1976,83 +2179,86 @@ private fun SettingPosisiLabelTabContent(
                             "Mengapa printer melompat label atau jarak jadi 1,5?",
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.5.sp,
-                            color = BrandDarkBlue
+                            color = HubAccent
                         )
                         Text(
                             "1. Printer RPP02 menggunakan protokol ESC1 (seperti di OpenLabel). Jika menggunakan TSPL, printer akan keluar banyak kertas karena tidak mendukung bahasa TSPL.\n2. Jarak 1,5 label di ESC1 sebelumnya terjadi karena jarak baris terlalu renggang & belum mengirim perintah sensor gap (GS FF).\nSolusi: Gunakan Mode ESC1 (RPP02) yang kini sudah disesuaikan persis dengan OpenLabel, menggunakan GS FF agar tepat 1 label (15mm).",
                             fontSize = 11.sp,
-                            color = Color.DarkGray,
+                            color = HubInkPrimary,
                             lineHeight = 16.sp
                         )
                     }
                 }
 
                 // Protokol Printer Selection
-                Text("Pilihan Mode Protokol Printer:", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val isEsc = printerProtocol == "ESC_POS"
-                    Surface(
-                        onClick = {
-                            printerProtocol = "ESC_POS"
-                            saveNotification = false
-                        },
-                        modifier = Modifier.weight(1.15f),
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isEsc) SuccessGreen else Color(0xFFF1F5F9),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, if (isEsc) SuccessGreen else Color(0xFFCBD5E1))
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                Text("Pilihan Mode Protokol Printer:", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HubInkPrimary)
+                HubResponsivePair(
+                    horizontalSpacing = 8.dp,
+                    firstWeight = 1.15f,
+                    secondWeight = 0.85f,
+                    first = { mod ->
+                        val isEsc = printerProtocol == "ESC_POS"
+                        Surface(
+                            onClick = {
+                                printerProtocol = "ESC_POS"
+                                saveNotification = false
+                            },
+                            modifier = mod.minActionHeight(44.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isEsc) SuccessGreen else HubSubtleBg,
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, if (isEsc) SuccessGreen else HubCardBorder)
                         ) {
-                            Text(
-                                "Mode ESC1 (RPP02)",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                color = if (isEsc) Color.White else Color.Black
-                            )
-                            Text(
-                                "Sesuai OpenLabel: Gap GS FF",
-                                fontSize = 10.sp,
-                                color = if (isEsc) Color.White.copy(alpha = 0.95f) else Color(0xFF047857),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                            )
+                            Column(
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    "Mode ESC1 (RPP02)",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    color = if (isEsc) Color.White else HubInkPrimary
+                                )
+                                Text(
+                                    "Sesuai OpenLabel: Gap GS FF",
+                                    fontSize = 10.sp,
+                                    color = if (isEsc) Color.White.copy(alpha = 0.95f) else HubStatusSuccess,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    },
+                    second = { mod ->
+                        val isTspl = printerProtocol == "TSPL"
+                        Surface(
+                            onClick = {
+                                printerProtocol = "TSPL"
+                                saveNotification = false
+                            },
+                            modifier = mod.minActionHeight(44.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isTspl) BrandBlue else HubSubtleBg,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isTspl) BrandBlue else HubCardBorder)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    "Mode TSPL",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    color = if (isTspl) Color.White else HubInkPrimary
+                                )
+                                Text(
+                                    "Hanya printer TSC / Zebra",
+                                    fontSize = 10.sp,
+                                    color = if (isTspl) Color.White.copy(alpha = 0.9f) else HubInkMuted,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
-
-                    val isTspl = printerProtocol == "TSPL"
-                    Surface(
-                        onClick = {
-                            printerProtocol = "TSPL"
-                            saveNotification = false
-                        },
-                        modifier = Modifier.weight(0.85f),
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isTspl) BrandBlue else Color(0xFFF8FAFC),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (isTspl) BrandBlue else Color(0xFFCBD5E1))
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                "Mode TSPL",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                color = if (isTspl) Color.White else Color.DarkGray
-                            )
-                            Text(
-                                "Hanya printer TSC / Zebra",
-                                fontSize = 10.sp,
-                                color = if (isTspl) Color.White.copy(alpha = 0.9f) else Color.Gray,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                            )
-                        }
-                    }
-                }
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2060,8 +2266,8 @@ private fun SettingPosisiLabelTabContent(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Mode Anti-Lompat (SET TEAR OFF)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Cegah printer memajukan label ekstra ke pemotong", fontSize = 11.sp, color = Color.Gray)
+                        Text("Mode Anti-Lompat (SET TEAR OFF)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HubInkPrimary)
+                        Text("Cegah printer memajukan label ekstra ke pemotong", fontSize = 11.sp, color = HubInkMuted)
                     }
                     Switch(
                         checked = antiJumpMode,
@@ -2072,57 +2278,60 @@ private fun SettingPosisiLabelTabContent(
                     )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            labelWidth = 33
-                            labelHeight = 15
-                            gapMm = 2
-                            offsetX = 0f
-                            offsetY = 0f
-                            antiJumpMode = true
-                            printerProtocol = "TSPL"
-                            applySettings()
-                            onResetToStandard()
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.weight(1.3f),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Reset TSPL 33x15 & Kalibrasi", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                HubResponsivePair(
+                    horizontalSpacing = 8.dp,
+                    firstWeight = 1.3f,
+                    secondWeight = 0.8f,
+                    first = { mod ->
+                        Button(
+                            onClick = {
+                                labelWidth = 33
+                                labelHeight = 15
+                                gapMm = 2
+                                offsetX = 0f
+                                offsetY = 0f
+                                antiJumpMode = true
+                                printerProtocol = "TSPL"
+                                applySettings()
+                                onResetToStandard()
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = mod.minActionHeight(42.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Reset TSPL 33x15 & Kalibrasi", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    second = { mod ->
+                        OutlinedButton(
+                            onClick = onFeedOneLabel,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = mod.minActionHeight(42.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(14.dp), tint = HubStatusSuccess)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Uji 1 Label", fontSize = 11.sp)
+                        }
                     }
-
-                    OutlinedButton(
-                        onClick = onFeedOneLabel,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.weight(0.8f),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(14.dp), tint = SuccessGreen)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Uji 1 Label", fontSize = 11.sp)
-                    }
-                }
+                )
             }
         }
 
         // 5. Setting Teks & Header
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(2.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(spec.cardPadding),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Pengaturan Teks & Konten Label", fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -2135,7 +2344,13 @@ private fun SettingPosisiLabelTabContent(
                     },
                     label = { Text("Teks Header Toko") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager, moveNextOnEnter = false) {
+                            focusManager.clearFocus()
+                        }
                 )
 
                 Row(
@@ -2173,35 +2388,36 @@ private fun SettingPosisiLabelTabContent(
         // 4. Setting Hardware & Kepadatan
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(2.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(spec.cardPadding),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Pengaturan Printer Thermal", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Pengaturan Printer Thermal", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = HubInkPrimary)
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text("Printer Bluetooth:", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("Printer Bluetooth:", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HubInkPrimary)
                         val statusDesc = when (printerStatus) {
                             is PrinterStatus.Connected -> "Terhubung"
                             is PrinterStatus.Connecting -> "Menghubungkan..."
                             is PrinterStatus.Error -> "Gagal"
                             is PrinterStatus.Disconnected -> "Belum Terhubung"
                         }
-                        Text(statusDesc, fontSize = 11.5.sp, color = Color.Gray)
+                        Text(statusDesc, fontSize = 11.5.sp, color = HubInkMuted)
                     }
                     Button(
                         onClick = onRequestBluetooth,
+                        modifier = Modifier.minActionHeight(42.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)
                     ) {
                         Icon(Icons.Default.Bluetooth, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -2217,8 +2433,8 @@ private fun SettingPosisiLabelTabContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Kepadatan Cetak (Density):", fontSize = 13.sp)
-                    Text("${density.roundToInt()}", fontWeight = FontWeight.Bold, color = BrandBlue)
+                    Text("Kepadatan Cetak (Density):", fontSize = 13.sp, color = HubInkPrimary)
+                    Text("${density.roundToInt()}", fontWeight = FontWeight.Bold, color = HubAccent)
                 }
                 Slider(
                     value = density,
@@ -2240,7 +2456,9 @@ private fun SettingPosisiLabelTabContent(
                     onPrintTestCalibration()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minActionHeight(44.dp),
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -2251,7 +2469,9 @@ private fun SettingPosisiLabelTabContent(
             Button(
                 onClick = { applySettings() },
                 colors = ButtonDefaults.buttonColors(containerColor = BrandDarkBlue),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minActionHeight(44.dp),
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -2267,6 +2487,7 @@ private fun SettingPosisiLabelTabContent(
 // =========================================================================
 // HELPER COMPOSABLES & DIALOGS
 // =========================================================================
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BarcodeItemCard(
     item: Item,
@@ -2276,69 +2497,135 @@ fun BarcodeItemCard(
     onAddToQueue: () -> Unit,
     onDirectPrint: () -> Unit
 ) {
+    val spec = LocalHubViewportSpec.current
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onPreview() },
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         shape = RoundedCornerShape(10.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+        if (spec.isNarrowWidth) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(spec.cardPadding),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Text(
                     item.name,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    fontSize = 13.5.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = HubInkPrimary
                 )
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     Text(
                         "SKU: ${item.sku}",
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
-                        color = Color.DarkGray
+                        color = HubInkMuted
                     )
                     if (item.barcode.isNotBlank() && item.barcode != item.sku) {
                         Text(
                             "BC: ${item.barcode}",
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
-                            color = Color.Gray
+                            color = HubInkMuted
                         )
                     }
                 }
-                Spacer(Modifier.height(4.dp))
                 Text(
                     formatRupiah(item.price),
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
-                    color = AccentAmber
+                    color = HubStatusWarning
                 )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    IconButton(onClick = onAddToQueue, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Default.Add, contentDescription = "Tambah Antrean", tint = HubAccent)
+                    }
+                    IconButton(onClick = onDirectPrint, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Default.Print, contentDescription = "Cetak 1x", tint = HubStatusSuccess)
+                    }
+                    IconButton(onClick = onPreview, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Default.Visibility, contentDescription = "Pratinjau", tint = HubInkMuted, modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(onClick = onEdit, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Default.Edit, contentDescription = "Ubah", tint = HubInkMuted, modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = HubStatusError, modifier = Modifier.size(18.dp))
+                    }
+                }
             }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(spec.cardPadding),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        item.name,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = HubInkPrimary
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "SKU: ${item.sku}",
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = HubInkMuted
+                        )
+                        if (item.barcode.isNotBlank() && item.barcode != item.sku) {
+                            Text(
+                                "BC: ${item.barcode}",
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = HubInkMuted
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        formatRupiah(item.price),
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        color = HubStatusWarning
+                    )
+                }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onAddToQueue) {
-                    Icon(Icons.Default.Add, contentDescription = "Tambah Antrean", tint = BrandBlue)
-                }
-                IconButton(onClick = onDirectPrint) {
-                    Icon(Icons.Default.Print, contentDescription = "Cetak 1x", tint = SuccessGreen)
-                }
-                IconButton(onClick = onPreview) {
-                    Icon(Icons.Default.Visibility, contentDescription = "Pratinjau", tint = Color.Gray, modifier = Modifier.size(18.dp))
-                }
-                IconButton(onClick = onEdit) {
-                    Icon(Icons.Default.Edit, contentDescription = "Ubah", tint = Color.Gray, modifier = Modifier.size(18.dp))
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Color.Red.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onAddToQueue, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Default.Add, contentDescription = "Tambah Antrean", tint = HubAccent)
+                    }
+                    IconButton(onClick = onDirectPrint, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Default.Print, contentDescription = "Cetak 1x", tint = HubStatusSuccess)
+                    }
+                    IconButton(onClick = onPreview, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Default.Visibility, contentDescription = "Pratinjau", tint = HubInkMuted, modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(onClick = onEdit, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Default.Edit, contentDescription = "Ubah", tint = HubInkMuted, modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = HubStatusError, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }
@@ -2385,15 +2672,19 @@ fun LabelPreviewDialog(
     onDismiss: () -> Unit,
     onPrint: (copies: Int, customPrice: Double) -> Unit
 ) {
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
     var copies by remember { mutableIntStateOf(preferences.defaultCopies) }
     var priceStr by remember { mutableStateOf(item.price.toLong().toString()) }
     val currentPrice = priceStr.toDoubleOrNull() ?: item.price
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.hubAdaptiveDialogWidth(),
         confirmButton = {
             Button(
                 onClick = { onPrint(copies, currentPrice) },
+                modifier = Modifier.minActionHeight(42.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen)
             ) {
                 Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -2402,14 +2693,19 @@ fun LabelPreviewDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.minActionHeight(42.dp)
+            ) { Text("Batal") }
         },
         title = {
             Text("Pratinjau Label 33x15mm", fontWeight = FontWeight.Bold, fontSize = 16.sp)
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // Realistic label simulation (Besar & Jelas)
@@ -2470,14 +2766,19 @@ fun LabelPreviewDialog(
                 Spacer(Modifier.height(12.dp))
 
                 // Editable Price
-                OutlinedTextField(
+                NumericOutlinedTextField(
                     value = priceStr,
-                    onValueChange = { priceStr = it.filter { ch -> ch.isDigit() } },
+                    onValueChange = { priceStr = it },
+                    separator = '.',
+                    imeAction = ImeAction.Done,
                     label = { Text("Harga Cetak (Bisa Dirubah)") },
                     prefix = { Text("Rp ", fontWeight = FontWeight.Bold, color = AccentAmber) },
-                    singleLine = true,
                     supportingText = { Text("Ubah harga jika tidak sesuai dengan label", fontSize = 10.sp) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager, moveNextOnEnter = false) {
+                            focusManager.clearFocus()
+                        }
                 )
 
                 Spacer(Modifier.height(6.dp))
@@ -2487,10 +2788,14 @@ fun LabelPreviewDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    Text("Jumlah Salinan: ", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (spec.isNarrowWidth) "Salinan: " else "Jumlah Salinan: ",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                     OutlinedButton(
                         onClick = { if (copies > 1) copies-- },
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(44.dp),
                         contentPadding = PaddingValues(0.dp)
                     ) {
                         Text("-", fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -2503,7 +2808,7 @@ fun LabelPreviewDialog(
                     )
                     OutlinedButton(
                         onClick = { copies++ },
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(44.dp),
                         contentPadding = PaddingValues(0.dp)
                     ) {
                         Text("+", fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -2520,46 +2825,65 @@ fun AddEditItemDialog(
     onDismiss: () -> Unit,
     onSave: (Item) -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
     var sku by remember { mutableStateOf(item?.sku ?: "") }
     var barcode by remember { mutableStateOf(item?.barcode ?: "") }
     var name by remember { mutableStateOf(item?.name ?: "") }
     var priceStr by remember { mutableStateOf(item?.price?.toLong()?.toString() ?: "") }
 
+    fun submitItem() {
+        if (sku.isBlank() || name.isBlank()) return
+        val p = priceStr.toDoubleOrNull() ?: 0.0
+        onSave(
+            Item(
+                id = item?.id ?: 0L,
+                sku = sku.trim(),
+                barcode = barcode.trim(),
+                name = name.trim(),
+                price = p
+            )
+        )
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.hubAdaptiveDialogWidth(),
         confirmButton = {
             Button(
-                onClick = {
-                    val p = priceStr.toDoubleOrNull() ?: 0.0
-                    val newItem = Item(
-                        id = item?.id ?: 0L,
-                        sku = sku.trim(),
-                        barcode = barcode.trim(),
-                        name = name.trim(),
-                        price = p
-                    )
-                    onSave(newItem)
-                },
+                onClick = { submitItem() },
                 enabled = sku.isNotBlank() && name.isNotBlank(),
+                modifier = Modifier.minActionHeight(42.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)
             ) {
                 Text("Simpan")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.minActionHeight(42.dp)
+            ) { Text("Batal") }
         },
         title = {
             Text(if (item == null) "Tambah Item Master" else "Edit Item Master", fontWeight = FontWeight.Bold)
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = sku,
                     onValueChange = { sku = it },
                     label = { Text("Kode SKU (Wajib)") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Next) }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager)
                 )
                 OutlinedTextField(
                     value = barcode,
@@ -2567,20 +2891,34 @@ fun AddEditItemDialog(
                     label = { Text("Barcode EAN/UPC (Opsional)") },
                     placeholder = { Text("Kosongkan jika sama dengan SKU") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Next) }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager)
                 )
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Nama Barang / Deskripsi") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = priceStr,
-                    onValueChange = { priceStr = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("Harga Satuan (Rp)") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Next) }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager)
+                )
+                NumericOutlinedTextField(
+                    value = priceStr,
+                    onValueChange = { priceStr = it },
+                    separator = '.',
+                    imeAction = ImeAction.Done,
+                    label = { Text("Harga Satuan (Rp)") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager, moveNextOnEnter = false) {
+                            submitItem()
+                        }
                 )
             }
         }
@@ -2594,15 +2932,20 @@ fun BluetoothDevicePickerDialog(
     onSelectDevice: (BluetoothDevice) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val spec = LocalHubViewportSpec.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.hubAdaptiveDialogWidth(),
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Tutup") }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.minActionHeight(42.dp)
+            ) { Text("Tutup") }
         },
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Bluetooth, contentDescription = null, tint = BrandBlue)
+                Icon(Icons.Default.Bluetooth, contentDescription = null, tint = HubAccent)
                 Spacer(Modifier.width(8.dp))
                 Text("Pilih Printer Bluetooth", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
@@ -2610,7 +2953,9 @@ fun BluetoothDevicePickerDialog(
         text = {
             if (devices.isEmpty()) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
@@ -2622,21 +2967,24 @@ fun BluetoothDevicePickerDialog(
                     Text(
                         "Buka Pengaturan Android -> Bluetooth, pasangkan printer thermal EPPOS terlebih dahulu.",
                         fontSize = 11.sp,
-                        color = Color.Gray,
+                        color = HubInkMuted,
                         textAlign = TextAlign.Center
                     )
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = if (spec.isShortHeight) 300.dp else 440.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(devices) { device ->
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .minActionHeight(44.dp)
                                 .clickable { onSelectDevice(device) },
-                            color = Color(0xFFF1F5F9),
+                            color = HubSubtleBg,
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Row(
@@ -2645,19 +2993,20 @@ fun BluetoothDevicePickerDialog(
                                     .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.Print, contentDescription = null, tint = BrandBlue)
+                                Icon(Icons.Default.Print, contentDescription = null, tint = HubAccent)
                                 Spacer(Modifier.width(10.dp))
                                 Column {
                                     Text(
                                         device.name ?: "Perangkat Tanpa Nama",
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp
+                                        fontSize = 13.sp,
+                                        color = HubInkPrimary
                                     )
                                     Text(
                                         device.address,
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
-                                        color = Color.Gray
+                                        color = HubInkMuted
                                     )
                                 }
                             }

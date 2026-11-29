@@ -1,6 +1,11 @@
 package com.example.modules.piglobal.data.repository
 
 import android.content.Context
+import com.example.modules.baretur.data.local.BaReturDatabase
+import com.example.modules.baretur.data.remote.GasApiService
+import com.example.modules.jadwalpi.data.remote.JadwalPiRepository
+import com.example.modules.pi.data.local.PiDatabase
+import com.example.modules.pi.data.model.DefaultData
 import com.example.modules.piglobal.data.local.PiGlobalDatabase
 import com.example.modules.piglobal.data.model.AppConfig
 import com.example.modules.piglobal.data.model.IdentifikasiRecord
@@ -8,9 +13,13 @@ import com.example.modules.piglobal.data.model.MonitoringRecord
 import com.example.modules.piglobal.data.model.SkuMasterItem
 import com.example.modules.piglobal.data.model.StoreItem
 import com.example.modules.piglobal.data.remote.PiGlobalSyncService
+import com.example.modules.piglobal.util.PiGlobalConstants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -31,9 +40,12 @@ class PiGlobalRepository(
                 // Strictly remove any leftover dummy SKUs
                 masterDao.deleteDummySkus()
 
-                // 1. Ensure local stores are populated
-                if (masterDao.getStoreCount() == 0) {
-                    masterDao.insertStores(com.example.modules.piglobal.util.PiGlobalConstants.DEFAULT_STORES)
+                // 1. Ensure local stores are populated and merged with cached stores from other modules
+                val existingStores = masterDao.getAllStoresList()
+                val cachedLocalMerged = collectLocalCachedStores(existingStores)
+                if (existingStores.isEmpty() || cachedLocalMerged != existingStores) {
+                    masterDao.clearStores()
+                    masterDao.insertStores(cachedLocalMerged)
                 }
 
                 // 2. Ensure local real SKUs are loaded in cache & SQLite
@@ -297,8 +309,15 @@ class PiGlobalRepository(
         return if (result.isSuccess) {
             val (stores, records) = result.getOrThrow()
             if (stores.isNotEmpty()) {
-                masterDao.clearStores()
-                masterDao.insertStores(stores)
+                val existing = masterDao.getAllStoresList()
+                val merged = mergeStoreItems(
+                    collectLocalCachedStores(existing),
+                    stores
+                )
+                if (merged.isNotEmpty()) {
+                    masterDao.clearStores()
+                    masterDao.insertStores(merged)
+                }
             }
             if (records.isNotEmpty()) {
                 monitoringDao.insertAll(records)
@@ -314,7 +333,15 @@ class PiGlobalRepository(
         return if (result.isSuccess) {
             val bootstrap = result.getOrThrow()
             if (bootstrap.stores.isNotEmpty()) {
-                masterDao.insertStores(bootstrap.stores)
+                val existing = masterDao.getAllStoresList()
+                val merged = mergeStoreItems(
+                    collectLocalCachedStores(existing),
+                    bootstrap.stores
+                )
+                if (merged.isNotEmpty()) {
+                    masterDao.clearStores()
+                    masterDao.insertStores(merged)
+                }
             }
             if (bootstrap.skus.isNotEmpty()) {
                 masterDao.insertSkus(bootstrap.skus)
@@ -324,10 +351,199 @@ class PiGlobalRepository(
             if (bootstrap.records.isNotEmpty()) {
                 identifikasiDao.insertAll(bootstrap.records)
             }
-            Result.success(Pair(bootstrap.stores.size, bootstrap.records.size))
+            Result.success(Pair(masterDao.getStoreCount(), bootstrap.records.size))
         } else {
             Result.failure(result.exceptionOrNull() ?: Exception("Gagal memuat data identifikasi"))
         }
+    }
+
+    suspend fun syncAllStoresFromRemote(
+        identifikasiUrl: String,
+        monitoringUrl: String
+    ): Result<Int> = coroutineScope {
+        try {
+            val jadwalDeferred = async {
+                if (context == null) return@async emptyList<StoreItem>()
+                runCatching {
+                    val repo = JadwalPiRepository(context)
+                    val ds = repo.fetchSchedule(forceSheet = false).getOrNull() ?: repo.getCachedDataset()
+                    ds?.stores.orEmpty().map { s ->
+                        StoreItem(
+                            id = s.kode.ifBlank { s.nama },
+                            nama = s.nama,
+                            spv = s.aspv,
+                            region = s.area,
+                            status = if (s.aktif) "AKTIF" else "NONAKTIF"
+                        )
+                    }
+                }.getOrDefault(emptyList())
+            }
+
+            val monitoringDeferred = async {
+                if (monitoringUrl.isBlank()) return@async emptyList<StoreItem>()
+                runCatching {
+                    syncService.fetchMonitoringInit(monitoringUrl).getOrNull()?.first.orEmpty()
+                }.getOrDefault(emptyList())
+            }
+
+            val identifikasiDeferred = async {
+                if (identifikasiUrl.isBlank()) return@async emptyList<StoreItem>()
+                runCatching {
+                    syncService.fetchIdentifikasiBootstrap(identifikasiUrl).getOrNull()?.stores.orEmpty()
+                }.getOrDefault(emptyList())
+            }
+
+            val returDeferred = async {
+                runCatching {
+                    GasApiService().getMasterToko().getOrNull().orEmpty().map {
+                        StoreItem(
+                            id = it.kode.ifBlank { it.nama },
+                            nama = it.nama,
+                            status = "AKTIF"
+                        )
+                    }
+                }.getOrDefault(emptyList())
+            }
+
+            val existingLocal = masterDao.getAllStoresList()
+            val cachedModules = collectLocalCachedStores(existingLocal)
+            val merged = mergeStoreItems(
+                jadwalDeferred.await(),
+                monitoringDeferred.await(),
+                returDeferred.await(),
+                identifikasiDeferred.await(),
+                cachedModules
+            )
+
+            if (merged.isNotEmpty()) {
+                masterDao.clearStores()
+                masterDao.insertStores(merged)
+            }
+            Result.success(merged.size)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun collectLocalCachedStores(existingStores: List<StoreItem>): List<StoreItem> {
+        val fromJadwal = context?.let { ctx ->
+            runCatching {
+                JadwalPiRepository(ctx).getCachedDataset()?.stores.orEmpty().map { s ->
+                    StoreItem(
+                        id = s.kode.ifBlank { s.nama },
+                        nama = s.nama,
+                        spv = s.aspv,
+                        region = s.area,
+                        status = if (s.aktif) "AKTIF" else "NONAKTIF"
+                    )
+                }
+            }.getOrDefault(emptyList())
+        }.orEmpty()
+
+        val fromPiDb = context?.let { ctx ->
+            runCatching {
+                PiDatabase.getInstance(ctx).piDao().getAllStores().firstOrNull().orEmpty().map {
+                    StoreItem(
+                        id = it.kodeToko?.takeIf { c -> c.isNotBlank() } ?: it.namaToko,
+                        nama = it.namaToko,
+                        status = "AKTIF"
+                    )
+                }
+            }.getOrDefault(emptyList())
+        }.orEmpty()
+
+        val fromBaRetur = context?.let { ctx ->
+            runCatching {
+                BaReturDatabase.getInstance(ctx).masterTokoDao().getAll().firstOrNull().orEmpty().map {
+                    StoreItem(
+                        id = it.kode.ifBlank { it.nama },
+                        nama = it.nama,
+                        status = "AKTIF"
+                    )
+                }
+            }.getOrDefault(emptyList())
+        }.orEmpty()
+
+        return mergeStoreItems(
+            fromJadwal,
+            fromPiDb,
+            fromBaRetur,
+            existingStores,
+            PiGlobalConstants.DEFAULT_STORES
+        )
+    }
+
+    private fun mergeStoreItems(vararg lists: List<StoreItem>): List<StoreItem> {
+        val byKey = linkedMapOf<String, StoreItem>()
+
+        fun score(item: StoreItem): Int {
+            var s = item.nama.length
+            if (!item.id.startsWith("STORE-", ignoreCase = true) &&
+                !item.id.startsWith("TKO", ignoreCase = true)
+            ) {
+                s += 40
+            }
+            if (item.spv.isNotBlank()) s += 10
+            if (item.region.isNotBlank()) s += 5
+            return s
+        }
+
+        lists.forEach { list ->
+            list.forEach { raw ->
+                val formatted = DefaultData.formatCompleteStoreInfo(raw.nama, raw.id) ?: return@forEach
+                val cleanCode = formatted.kodeToko?.uppercase()?.trim().orEmpty()
+                val branchKey = formatted.namaToko.uppercase()
+                    .replace(Regex("^[A-Z]{2,5}\\d{2,4}[A-Z]?\\s*[-–:]?\\s*"), "")
+                    .replace(Regex("[^A-Z0-9]"), "")
+                val key = when {
+                    cleanCode.isNotBlank() -> "CODE:$cleanCode"
+                    branchKey.isNotBlank() -> "NAME:$branchKey"
+                    else -> "RAW:${formatted.namaToko.uppercase()}"
+                }
+
+                val cleanFallbackId = raw.id
+                    .takeUnless {
+                        it.startsWith("STORE-", ignoreCase = true) ||
+                            it.startsWith("TKO-", ignoreCase = true)
+                    }
+                    .orEmpty()
+                val normalizedItem = StoreItem(
+                    id = cleanCode.ifBlank { cleanFallbackId.ifBlank { formatted.namaToko } },
+                    nama = formatted.namaToko,
+                    spv = raw.spv.trim(),
+                    region = raw.region.trim(),
+                    status = raw.status.ifBlank { "AKTIF" }
+                )
+
+                val existing = byKey[key]
+                if (existing == null || score(normalizedItem) > score(existing)) {
+                    byKey[key] = normalizedItem.copy(
+                        spv = normalizedItem.spv.ifBlank { existing?.spv.orEmpty() },
+                        region = normalizedItem.region.ifBlank { existing?.region.orEmpty() }
+                    )
+                }
+            }
+        }
+
+        // Drop incomplete NAME-only entries already covered by a CODE entry
+        val codeItems = byKey.filterKeys { it.startsWith("CODE:") }.values.toList()
+        val finalList = mutableListOf<StoreItem>()
+        byKey.forEach { (k, v) ->
+            if (k.startsWith("NAME:")) {
+                val branchNorm = k.removePrefix("NAME:")
+                val covered = codeItems.any { ce ->
+                    val ceBranch = ce.nama.uppercase()
+                        .replace(Regex("^[A-Z]{2,5}\\d{2,4}[A-Z]?\\s*[-–:]?\\s*"), "")
+                        .replace(Regex("[^A-Z0-9]"), "")
+                    ceBranch.isNotBlank() && (ceBranch == branchNorm || ceBranch.contains(branchNorm) || branchNorm.contains(ceBranch))
+                }
+                if (!covered) finalList.add(v)
+            } else {
+                finalList.add(v)
+            }
+        }
+
+        return finalList.sortedBy { it.nama.uppercase() }
     }
 
     suspend fun refreshIdentifikasiRecordsOnly(url: String): Result<Int> {

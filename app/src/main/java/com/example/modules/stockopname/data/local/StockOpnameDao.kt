@@ -36,4 +36,13 @@ interface StockOpnameDao {
 
     @Query("DELETE FROM stock_opname_records WHERE id = :id OR id = :baseId OR id LIKE :baseId || '_%'")
     suspend fun deleteByIdOrBaseId(id: String, baseId: String)
+
+    @Query("SELECT * FROM stock_opname_records WHERE isSynced = 0 ORDER BY timestamp DESC")
+    suspend fun getUnsyncedRecords(): List<StockOpnameEntity>
+
+    @Query("UPDATE stock_opname_records SET isSynced = 1 WHERE id = :id")
+    suspend fun markAsSynced(id: String)
+
+    @Query("DELETE FROM stock_opname_records WHERE isSynced = 1")
+    suspend fun deleteAllSyncedRecords()
 }

@@ -364,27 +364,46 @@ class BaRepository(
     // --- BA List & Detail ---
     suspend fun fetchBaList(): Result<List<BaListItem>> {
         val result = apiService.getBaList()
-        result.getOrNull()?.let { list ->
-            val entities = list.map {
-                BaHistoryEntity(
-                    nomor = it.nomor,
-                    tanggal = it.tanggal,
-                    toko = it.toko,
-                    totalQty = it.totalQty,
-                    totalNilai = it.totalNilai ?: 0L,
-                    status = it.status,
-                    realisasi = it.realisasi,
-                    bukti = it.bukti
-                )
-            }
-            db.baHistoryDao().insertAll(entities)
+        val rawList = result.getOrNull() ?: return result
+        val sortedList = rawList
+            .withIndex()
+            .sortedWith(
+                compareByDescending<IndexedValue<BaListItem>> {
+                    com.example.modules.baretur.util.FormatUtil.parseDateMillis(it.value.tanggal)
+                }.thenByDescending {
+                    com.example.modules.baretur.util.FormatUtil.extractBaSequence(it.value.nomor)
+                }.thenByDescending { it.index }
+            )
+            .map { it.value }
+
+        val baseTime = System.currentTimeMillis()
+        val entities = sortedList.mapIndexed { idx, it ->
+            BaHistoryEntity(
+                nomor = it.nomor,
+                tanggal = it.tanggal,
+                toko = it.toko,
+                totalQty = it.totalQty,
+                totalNilai = it.totalNilai ?: 0L,
+                status = it.status,
+                realisasi = it.realisasi,
+                bukti = it.bukti,
+                lastUpdated = baseTime - (idx * 10L)
+            )
         }
-        return result
+        db.baHistoryDao().deleteAll()
+        db.baHistoryDao().insertAll(entities)
+        return Result.success(sortedList)
     }
 
     fun getLocalHistoryFlow(): Flow<List<BaListItem>> {
         return db.baHistoryDao().getAll().map { list ->
-            list.map {
+            list.sortedWith(
+                compareByDescending<BaHistoryEntity> {
+                    com.example.modules.baretur.util.FormatUtil.parseDateMillis(it.tanggal)
+                }.thenByDescending {
+                    com.example.modules.baretur.util.FormatUtil.extractBaSequence(it.nomor)
+                }.thenByDescending { it.lastUpdated }
+            ).map {
                 BaListItem(
                     nomor = it.nomor,
                     tanggal = it.tanggal,

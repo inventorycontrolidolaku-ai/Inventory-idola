@@ -50,17 +50,30 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.modules.pi.data.model.ChecklistItem
 import com.example.modules.pi.ui.PiUiState
 import com.example.modules.pi.ui.PiViewModel
 import com.example.modules.pi.ui.components.HeaderTableBlue
+import com.example.ui.theme.HubAccent
+import com.example.ui.theme.HubInkMuted
+import com.example.ui.theme.HubInkPrimary
+import com.example.ui.theme.HubResponsivePair
+import com.example.ui.theme.HubStatusError
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.minActionHeight
+import com.example.ui.theme.pdaFormFieldOrder
 
 val GreenSuccessPI = Color(0xFF2E7D32)
 
@@ -71,6 +84,8 @@ fun SettingsScreen(
     viewModel: PiViewModel,
     modifier: Modifier = Modifier
 ) {
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
     var urlInput by remember(uiState.webAppUrl) { mutableStateOf(uiState.webAppUrl) }
     var newStoreName by remember { mutableStateOf("") }
@@ -91,7 +106,7 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(16.dp)
+            .padding(spec.screenPadding)
             .testTag("settings_screen")
     ) {
         // ================= KELOLA TEMPLATE CEKLIS OPERASIONAL =================
@@ -101,7 +116,7 @@ fun SettingsScreen(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(2.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         Icons.Default.Checklist,
@@ -156,64 +171,74 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
+                HubResponsivePair(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            itemToEditIndex = null
-                            val nextNo = if (currentTemplateList.isEmpty()) "1" else "${currentTemplateList.size}"
-                            editNo = nextNo
-                            editUraian = ""
-                            editDueDate = "08.00 sd selesai"
-                            editTarget = "100%"
-                            editKind = "task"
-                            showEditDialog = true
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Tambah Poin", fontSize = 11.sp)
+                    horizontalSpacing = 8.dp,
+                    verticalSpacing = 8.dp,
+                    first = { itemMod ->
+                        Button(
+                            onClick = {
+                                itemToEditIndex = null
+                                val nextNo = if (currentTemplateList.isEmpty()) "1" else "${currentTemplateList.size}"
+                                editNo = nextNo
+                                editUraian = ""
+                                editDueDate = "08.00 sd selesai"
+                                editTarget = "100%"
+                                editKind = "task"
+                                showEditDialog = true
+                            },
+                            modifier = itemMod.minActionHeight(),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Tambah Poin", fontSize = 11.sp)
+                        }
+                    },
+                    second = { itemMod ->
+                        Button(
+                            onClick = { viewModel.saveCustomChecklistTemplate(isSebelum) },
+                            colors = ButtonDefaults.buttonColors(containerColor = GreenSuccessPI),
+                            modifier = itemMod.minActionHeight(),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Simpan Template", fontSize = 11.sp)
+                        }
                     }
-                    Button(
-                        onClick = { viewModel.saveCustomChecklistTemplate(isSebelum) },
-                        colors = ButtonDefaults.buttonColors(containerColor = GreenSuccessPI),
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Simpan Template", fontSize = 11.sp)
-                    }
-                }
+                )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Row(
+                HubResponsivePair(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { viewModel.applyTemplateToCurrentForm(isSebelum) },
-                        modifier = Modifier.weight(1.3f),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text("Terapkan ke Form", fontSize = 10.5.sp)
+                    horizontalSpacing = 8.dp,
+                    verticalSpacing = 8.dp,
+                    firstWeight = 1.3f,
+                    secondWeight = 1f,
+                    first = { itemMod ->
+                        OutlinedButton(
+                            onClick = { viewModel.applyTemplateToCurrentForm(isSebelum) },
+                            modifier = itemMod.minActionHeight(),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Terapkan ke Form", fontSize = 10.5.sp)
+                        }
+                    },
+                    second = { itemMod ->
+                        OutlinedButton(
+                            onClick = { viewModel.resetTemplateChecklistToDefault(isSebelum) },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            modifier = itemMod.minActionHeight(),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text("Reset Default", fontSize = 10.5.sp)
+                        }
                     }
-                    OutlinedButton(
-                        onClick = { viewModel.resetTemplateChecklistToDefault(isSebelum) },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text("Reset Default", fontSize = 10.5.sp)
-                    }
-                }
+                )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -241,21 +266,21 @@ fun SettingsScreen(
                                                 text = "${item.no}. ",
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.sp,
-                                                color = Color.Black
+                                                color = HubInkPrimary
                                             )
                                         }
                                         Text(
                                             text = item.uraian,
                                             fontWeight = if (item.kind == "section") FontWeight.Bold else FontWeight.Medium,
                                             fontSize = 12.sp,
-                                            color = Color.Black
+                                            color = HubInkPrimary
                                         )
                                     }
                                     if (item.kind != "section" && (item.dueDate.isNotBlank() || item.target.isNotBlank())) {
                                         Text(
                                             text = "Due: ${item.dueDate} | Target: ${item.target}",
                                             fontSize = 10.sp,
-                                            color = Color.DarkGray
+                                            color = HubInkMuted
                                         )
                                     }
                                 }
@@ -270,24 +295,24 @@ fun SettingsScreen(
                                             editKind = item.kind
                                             showEditDialog = true
                                         },
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Edit,
                                             contentDescription = "Edit",
                                             modifier = Modifier.size(16.dp),
-                                            tint = MaterialTheme.colorScheme.primary
+                                            tint = HubAccent
                                         )
                                     }
                                     IconButton(
                                         onClick = { viewModel.deleteTemplateItem(isSebelum, index) },
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Delete,
                                             contentDescription = "Hapus",
                                             modifier = Modifier.size(16.dp),
-                                            tint = MaterialTheme.colorScheme.error
+                                            tint = HubStatusError
                                         )
                                     }
                                 }
@@ -298,7 +323,7 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spec.sectionSpacing))
 
         // ================= AUTO-FORMAT GARIS KOTAK CETAK =================
         Card(
@@ -307,7 +332,7 @@ fun SettingsScreen(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -341,72 +366,80 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spec.sectionSpacing))
 
-        // ================= WEB APP URL CARD =================
+        // ================= CLOUD SYNC & MASTER TOKO CARD =================
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        Icons.Default.Link,
+                        Icons.Default.CloudDownload,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "URL Google Apps Script Web App",
+                        text = "Sinkronisasi Cloud & Master Toko",
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Endpoint Web App Google Apps Script untuk menyimpan berita acara ke Google Sheets dan membaca rekap.",
-                    fontSize = 11.sp,
+                    text = "Koneksi server Google Sheets sudah terkonfigurasi otomatis untuk menyimpan Berita Acara dan memperbarui daftar lengkap Master Toko.",
+                    fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.outline
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = urlInput,
-                    onValueChange = { urlInput = it },
-                    label = { Text("Web App URL") },
+                Spacer(modifier = Modifier.height(12.dp))
+                HubResponsivePair(
                     modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
-                    maxLines = 4
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    Button(
-                        onClick = { viewModel.updateWebAppUrl(urlInput) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Simpan URL", fontSize = 12.sp)
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    OutlinedButton(
-                        onClick = { viewModel.loadStores(showAlert = true) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        if (uiState.isLoadingStores) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp))
-                        } else {
-                            Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                    horizontalSpacing = 8.dp,
+                    verticalSpacing = 8.dp,
+                    first = { itemMod ->
+                        Button(
+                            onClick = { viewModel.loadStores(showAlert = true) },
+                            enabled = !uiState.isLoadingStores,
+                            modifier = itemMod
+                                .minActionHeight()
+                                .testTag("btn_pi_sync_stores")
+                        ) {
+                            if (uiState.isLoadingStores) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Memuat...", fontSize = 12.sp)
+                            } else {
+                                Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Muat Ulang Toko", fontSize = 12.sp)
+                            }
+                        }
+                    },
+                    second = { itemMod ->
+                        OutlinedButton(
+                            onClick = { viewModel.syncPendingDocuments(silent = false) },
+                            modifier = itemMod
+                                .minActionHeight()
+                                .testTag("btn_pi_sync_pending")
+                        ) {
+                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Tes / Muat Toko", fontSize = 12.sp)
+                            Text("Sinkron Draft", fontSize = 12.sp)
                         }
                     }
-                }
+                )
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spec.sectionSpacing))
 
         // ================= MASTER TOKO CARD =================
         Card(
@@ -415,7 +448,7 @@ fun SettingsScreen(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         Icons.Default.Store,
@@ -440,16 +473,44 @@ fun SettingsScreen(
                     value = newStoreName,
                     onValueChange = { newStoreName = it },
                     label = { Text("Nama Toko (misal: BOS140 KRANJI)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager, moveNextOnEnter = true),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) })
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = newStoreCode,
                     onValueChange = { newStoreCode = it },
                     label = { Text("Kode Toko Opsional (misal: BOS140)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(
+                            focusManager = focusManager,
+                            moveNextOnEnter = false,
+                            onTerminalAction = {
+                                if (newStoreName.isNotBlank()) {
+                                    viewModel.addCustomStore(newStoreName, newStoreCode.takeIf { it.isNotBlank() })
+                                    newStoreName = ""
+                                    newStoreCode = ""
+                                    focusManager.clearFocus()
+                                }
+                            }
+                        ),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (newStoreName.isNotBlank()) {
+                                viewModel.addCustomStore(newStoreName, newStoreCode.takeIf { it.isNotBlank() })
+                                newStoreName = ""
+                                newStoreCode = ""
+                            }
+                            focusManager.clearFocus()
+                        }
+                    )
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(
@@ -460,7 +521,9 @@ fun SettingsScreen(
                             newStoreCode = ""
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minActionHeight()
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -572,8 +635,8 @@ fun SettingsScreen(
                             uraian = editUraian.trim(),
                             dueDate = if (editKind == "section") "" else editDueDate.trim(),
                             target = if (editKind == "section") "" else editTarget.trim(),
-                            realisasi = "100%",
-                            keterangan = "Done",
+                            realisasi = "",
+                            keterangan = "",
                             kind = editKind
                         )
                         val idx = itemToEditIndex
@@ -583,13 +646,17 @@ fun SettingsScreen(
                             viewModel.addTemplateItem(isSebelum, newItem)
                         }
                         showEditDialog = false
-                    }
+                    },
+                    modifier = Modifier.minActionHeight()
                 ) {
                     Text("Simpan Poin")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showEditDialog = false }) {
+                TextButton(
+                    onClick = { showEditDialog = false },
+                    modifier = Modifier.minActionHeight()
+                ) {
                     Text("Batal")
                 }
             }

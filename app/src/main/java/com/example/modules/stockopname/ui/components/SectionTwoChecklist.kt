@@ -25,15 +25,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.modules.stockopname.data.model.StockOpnameConstants
+import com.example.ui.theme.HubInkMuted
+import com.example.ui.theme.HubInkPrimary
+import com.example.ui.theme.HubStatusError
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.minActionHeight
+import com.example.ui.theme.pdaFormFieldOrder
 
 @Composable
 fun SectionTwoChecklist(
@@ -47,17 +57,20 @@ fun SectionTwoChecklist(
     onRemoveLainnya: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
+
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = "2. Identifikasi Terjadinya selisih",
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
-            color = Color.Black
+            color = HubInkPrimary
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = "Ceklist apabila ditemukan hal-hal sebagai berikut:",
             style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFF444444)
+            color = HubInkMuted
         )
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -76,7 +89,7 @@ fun SectionTwoChecklist(
                     text = "${index + 1}.",
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = Color.Black,
+                    color = HubInkPrimary,
                     modifier = Modifier.width(24.dp).padding(top = 2.dp)
                 )
                 Checkbox(
@@ -92,7 +105,7 @@ fun SectionTwoChecklist(
                 Text(
                     text = text,
                     style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp, fontSize = 12.sp),
-                    color = if (isChecked) Color.Black else Color(0xFF333333),
+                    color = if (isChecked) HubInkPrimary else HubInkMuted,
                     fontWeight = if (isChecked) FontWeight.Medium else FontWeight.Normal,
                     modifier = Modifier.weight(1f)
                 )
@@ -112,7 +125,7 @@ fun SectionTwoChecklist(
                 text = "${StockOpnameConstants.CHECKLIST_ITEMS.size + 1}.",
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.sp,
-                color = Color.Black,
+                color = HubInkPrimary,
                 modifier = Modifier.width(24.dp).padding(top = 2.dp)
             )
             Checkbox(
@@ -128,7 +141,7 @@ fun SectionTwoChecklist(
             Text(
                 text = "Lainnya (Sebutkan):",
                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp),
-                color = Color.Black,
+                color = HubInkPrimary,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -138,7 +151,7 @@ fun SectionTwoChecklist(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 30.dp, top = 6.dp),
+                    .padding(start = if (spec.isNarrowWidth) 8.dp else 30.dp, top = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 lainnyaItems.forEachIndexed { idx, txt ->
@@ -150,7 +163,7 @@ fun SectionTwoChecklist(
                             text = "${idx + 1}.",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
-                            color = Color.Black,
+                            color = HubInkPrimary,
                             modifier = Modifier.width(22.dp)
                         )
                         OutlinedTextField(
@@ -159,15 +172,20 @@ fun SectionTwoChecklist(
                             placeholder = { Text("Ketik keterangan tambahan...", fontSize = 12.sp) },
                             modifier = Modifier
                                 .weight(1f)
+                                .pdaFormFieldOrder(focusManager, moveNextOnEnter = true)
                                 .testTag("input_lainnya_$idx"),
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                             shape = RoundedCornerShape(8.dp)
                         )
                         IconButton(
                             onClick = { onRemoveLainnya(idx) },
-                            modifier = Modifier.size(32.dp).testTag("delete_lainnya_$idx")
+                            modifier = Modifier
+                                .size(44.dp)
+                                .testTag("delete_lainnya_$idx")
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Hapus", tint = Color.Red, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Close, contentDescription = "Hapus", tint = HubStatusError, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -175,7 +193,9 @@ fun SectionTwoChecklist(
                     onClick = onAddLainnya,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.testTag("btn_add_other")
+                    modifier = Modifier
+                        .minActionHeight()
+                        .testTag("btn_add_other")
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(4.dp))

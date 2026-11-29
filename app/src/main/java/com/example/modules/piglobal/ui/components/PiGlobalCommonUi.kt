@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -47,14 +50,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.modules.pi.data.model.DefaultData
 import com.example.modules.piglobal.data.model.StoreItem
 import com.example.modules.piglobal.ui.theme.*
 import com.example.modules.piglobal.util.PiConstants
+import com.example.ui.components.PickerStoreItem
+import com.example.ui.components.SharedStorePickerDialog
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.hubAdaptiveDialogWidth
+import com.example.ui.theme.minActionHeight
+import com.example.ui.theme.pdaScannerEnter
 
 @Composable
 fun AppHeaderBanner(
@@ -87,23 +100,14 @@ fun AppHeaderBanner(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
+                        Image(
+                            painter = painterResource(id = R.drawable.logo_idola_baru),
+                            contentDescription = "Logo Idolmart",
+                            contentScale = ContentScale.Fit,
                             modifier = Modifier
-                                .height(42.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color.White)
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.logo_idol),
-                                contentDescription = "Logo Idol",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier
-                                    .width(72.dp)
-                                    .height(36.dp)
-                            )
-                        }
+                                .width(72.dp)
+                                .height(38.dp)
+                        )
                         Column {
                             Text(
                                 text = title,
@@ -215,7 +219,7 @@ fun SectionHeader(title: String, subtitle: String? = null) {
                 .width(4.dp)
                 .height(18.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(BrandBlue)
+                .background(BrandBlueAccent)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
@@ -252,6 +256,9 @@ fun KriteriaBadge(kriteria: String) {
             color = color,
             fontWeight = FontWeight.Bold,
             fontSize = 10.5.sp,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         )
     }
@@ -276,16 +283,17 @@ fun SelisihBox(
         if (value > 0) "+${PiConstants.formatNumber(value)}" else PiConstants.formatNumber(value)
     }
 
+    val spec = LocalHubViewportSpec.current
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
+        colors = CardDefaults.cardColors(containerColor = Slate100),
         border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
         shape = RoundedCornerShape(10.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(spec.cardPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -298,9 +306,11 @@ fun SelisihBox(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = displayValue,
-                fontSize = 20.sp,
+                fontSize = if (spec.isCompactPda) 17.sp else 20.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = color
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -313,29 +323,37 @@ fun StatCard(
     valueColor: Color = Slate900,
     modifier: Modifier = Modifier
 ) {
+    val spec = LocalHubViewportSpec.current
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = SlateCardBg),
         border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+            modifier = Modifier.padding(
+                horizontal = spec.cardPadding,
+                vertical = if (spec.isCompactPda) 10.dp else 12.dp
+            )
         ) {
             Text(
                 text = title.uppercase(),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = Slate500,
-                letterSpacing = 0.4.sp
+                letterSpacing = 0.4.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = value,
-                fontSize = 18.sp,
+                fontSize = if (spec.isCompactPda) 16.sp else 18.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = valueColor
+                color = valueColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -349,96 +367,63 @@ fun StoreDropdownField(
 ) {
     var showDialog by remember { mutableStateOf(false) }
 
+    val pickerStores = remember(stores) {
+        stores.map { s ->
+            val info = DefaultData.formatCompleteStoreInfo(s.nama, s.id)
+            PickerStoreItem(
+                namaToko = info?.namaToko ?: s.nama,
+                kodeToko = info?.kodeToko,
+                id = s.id
+            )
+        }
+    }
+
     Box(modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = selectedStore?.nama ?: "",
             onValueChange = {},
             readOnly = true,
-            label = { Text("Toko / Location *") },
+            label = { Text("Toko / Location * (${stores.size} toko)") },
             placeholder = { Text("Ketuk untuk memilih toko…") },
             trailingIcon = {
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = null,
-                    modifier = Modifier.clickable { showDialog = true }
+                    contentDescription = null
                 )
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { showDialog = true },
+            modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = BrandBlue,
                 unfocusedBorderColor = Slate200
             )
         )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable { showDialog = true }
+        )
     }
 
     if (showDialog) {
-        var searchQuery by remember { mutableStateOf("") }
-        val filtered = remember(stores, searchQuery) {
-            if (searchQuery.isBlank()) stores
-            else stores.filter {
-                it.nama.contains(searchQuery, ignoreCase = true) ||
-                it.id.contains(searchQuery, ignoreCase = true)
-            }
-        }
-
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = {
-                Text(
-                    text = "Pilih Toko (${stores.size})",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
-            },
-            text = {
-                Column(modifier = Modifier.fillMaxWidth().height(420.dp)) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Ketik nama toko…", fontSize = 13.sp) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = BrandBlue,
-                            unfocusedBorderColor = Slate200
-                        )
-                    )
-
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        items(filtered) { store ->
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFFF8FAFC),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onStoreSelected(store)
-                                        showDialog = false
-                                    }
-                            ) {
-                                Text(
-                                    text = store.nama,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Slate900,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
-                                )
-                            }
-                        }
-                    }
+        SharedStorePickerDialog(
+            title = "Pilih Toko Pelaksanaan PI",
+            stores = pickerStores,
+            currentStore = selectedStore?.nama.orEmpty(),
+            allowCustomInput = false,
+            onSelect = { picked ->
+                val matched = stores.firstOrNull {
+                    (picked.id.isNotBlank() && it.id.equals(picked.id, ignoreCase = true)) ||
+                        it.nama.equals(picked.namaToko, ignoreCase = true) ||
+                        DefaultData.formatCompleteStoreInfo(it.nama, it.id)?.namaToko
+                            .equals(picked.namaToko, ignoreCase = true)
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showDialog = false }) {
-                    Text("Tutup")
+                if (matched != null) {
+                    onStoreSelected(matched)
                 }
-            }
+                showDialog = false
+            },
+            onDismiss = { showDialog = false },
+            dialogTestTag = "dialog_piglobal_store_picker"
         )
     }
 }
@@ -505,6 +490,8 @@ fun FastSearchableListDialog(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
     var searchQuery by remember { mutableStateOf("") }
     val filtered = remember(items, searchQuery) {
         if (searchQuery.isBlank()) items
@@ -513,6 +500,7 @@ fun FastSearchableListDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.hubAdaptiveDialogWidth(),
         title = {
             Text(
                 text = title,
@@ -521,13 +509,36 @@ fun FastSearchableListDialog(
             )
         },
         text = {
-            Column(modifier = Modifier.fillMaxWidth().height(420.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = if (spec.isCompactPda) 310.dp else 420.dp)
+            ) {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     placeholder = { Text("Ketik untuk cari…", fontSize = 13.sp) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = {
+                        if (filtered.size == 1) {
+                            onSelect(filtered.first())
+                            onDismiss()
+                        } else {
+                            focusManager.clearFocus()
+                        }
+                    }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                        .pdaScannerEnter {
+                            if (filtered.size == 1) {
+                                onSelect(filtered.first())
+                                onDismiss()
+                            } else {
+                                focusManager.clearFocus()
+                            }
+                        },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = BrandBlue,
                         unfocusedBorderColor = Slate200
@@ -535,16 +546,17 @@ fun FastSearchableListDialog(
                 )
 
                 LazyColumn(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = false),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(filtered) { item ->
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFF8FAFC),
+                            color = Slate100,
                             border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .minActionHeight(42.dp)
                                 .clickable {
                                     onSelect(item)
                                     onDismiss()
@@ -562,7 +574,10 @@ fun FastSearchableListDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.minActionHeight(42.dp)
+            ) {
                 Text("Tutup")
             }
         }

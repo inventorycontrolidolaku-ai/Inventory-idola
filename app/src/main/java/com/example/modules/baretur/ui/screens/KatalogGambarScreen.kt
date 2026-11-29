@@ -24,6 +24,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.paging.LoadState
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -61,18 +69,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -81,14 +85,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -96,15 +99,31 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.example.modules.baretur.data.model.MasterItem
 import com.example.modules.baretur.ui.BaViewModel
 import com.example.modules.baretur.util.FormatUtil
+import com.example.modules.baretur.util.PhotoStatusTracker
 import com.example.modules.piglobal.ui.components.FastSearchableListDialog
 import com.example.modules.piglobal.util.PiConstants
+import com.example.ui.theme.HubAccent
+import com.example.ui.theme.HubAdaptiveTopBar
+import com.example.ui.theme.HubBlueSoft
+import com.example.ui.theme.HubCanvasBg
+import com.example.ui.theme.HubCardBorder
+import com.example.ui.theme.HubInkMuted
+import com.example.ui.theme.HubInkPrimary
+import com.example.ui.theme.HubResponsivePair
+import com.example.ui.theme.HubStatusSuccess
+import com.example.ui.theme.HubSubtleBg
+import com.example.ui.theme.HubSurfaceColor
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.hubAdaptiveDialogWidth
+import com.example.ui.theme.minActionHeight
+import com.example.ui.theme.pdaScannerEnter
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KatalogGambarScreen(
     viewModel: BaViewModel,
@@ -112,121 +131,168 @@ fun KatalogGambarScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val spec = LocalHubViewportSpec.current
+    LaunchedEffect(Unit) {
+        PhotoStatusTracker.init(context)
+    }
+
     val masterBarang by viewModel.masterBarang.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
-
     var searchQuery by remember { mutableStateOf("") }
-    var debouncedQuery by remember { mutableStateOf("") }
     var isGridView by remember { mutableStateOf(true) }
     var selectedCategory by remember { mutableStateOf("Semua") }
+    var selectedSubCategory by remember { mutableStateOf("Semua Subkategori") }
     var onlyWithPhotos by remember { mutableStateOf(false) }
     var showCategoryDialog by remember { mutableStateOf(false) }
     var previewItem by remember { mutableStateOf<MasterItem?>(null) }
-    var displayLimit by remember { mutableStateOf(80) }
 
-    // Debounce input pencarian untuk menghilangkan delay saat mengetik
-    LaunchedEffect(searchQuery) {
-        if (searchQuery.isBlank()) {
-            debouncedQuery = ""
-        } else {
-            delay(100)
-            debouncedQuery = searchQuery
-        }
+    // Reset subkategori saat kategori utama berubah
+    LaunchedEffect(selectedCategory) {
+        selectedSubCategory = "Semua Subkategori"
     }
 
-    // Reset pagination display limit saat query / kategori berubah
-    LaunchedEffect(debouncedQuery, selectedCategory, onlyWithPhotos) {
-        displayLimit = 80
-    }
-
-    // Ekstrak kategori unik dari data produk + seluruh kategori standar Idolmart
+    // Hanya Kategori Utama (MURNI TANPA SUBKATEGORI)
     val categories = remember(masterBarang) {
         val set = linkedSetOf("Semua")
         masterBarang.forEach { item ->
-            if (item.kategori.isNotBlank()) set.add(item.kategori.trim())
-            if (item.subkategori.isNotBlank()) set.add(item.subkategori.trim())
+            val k = item.kategori.trim()
+            if (k.isNotBlank()) {
+                set.add(k)
+            }
         }
-        PiConstants.KAT_UMUM.forEach { cat ->
+        PiConstants.KAT_UMUM.filter { it != "ALL" }.forEach { cat ->
             set.add(cat)
         }
         set.toList()
     }
 
-    // Filter cepat di background thread & utamakan produk yang memiliki foto
-    var filteredList by remember(masterBarang) { mutableStateOf(masterBarang) }
-
-    LaunchedEffect(masterBarang, debouncedQuery, selectedCategory, onlyWithPhotos) {
-        withContext(Dispatchers.Default) {
-            val q = debouncedQuery.trim()
-            val hasQ = q.isNotEmpty()
-
-            val filtered = masterBarang.filter { item ->
-                val matchesQuery = !hasQ ||
-                        item.sku.contains(q, ignoreCase = true) ||
-                        item.barcode.contains(q, ignoreCase = true) ||
-                        item.nama.contains(q, ignoreCase = true) ||
-                        item.kategori.contains(q, ignoreCase = true) ||
-                        item.subkategori.contains(q, ignoreCase = true) ||
-                        item.effectiveCategory.contains(q, ignoreCase = true)
-
-                val matchesCat = selectedCategory == "Semua" ||
-                        item.kategori.equals(selectedCategory, ignoreCase = true) ||
-                        item.kategori.contains(selectedCategory, ignoreCase = true) ||
-                        selectedCategory.contains(item.kategori.takeIf { it.isNotBlank() } ?: "___", ignoreCase = true) ||
-                        item.subkategori.contains(selectedCategory, ignoreCase = true) ||
-                        item.effectiveCategory.contains(selectedCategory, ignoreCase = true)
-
-                val matchesPhoto = !onlyWithPhotos || item.hasPhoto
-
-                matchesQuery && matchesCat && matchesPhoto
-            }.sortedWith(
-                // 1. UTAMAKAN PRODUK YANG MEMILIKI FOTO
-                compareByDescending<MasterItem> { it.hasPhoto }
-                    // 2. Prioritas kecocokan query
-                    .thenBy { if (hasQ && it.sku.equals(q, ignoreCase = true)) 0 else 1 }
-                    .thenBy { if (hasQ && it.sku.startsWith(q, ignoreCase = true)) 0 else 1 }
-                    .thenBy { if (hasQ && it.nama.startsWith(q, ignoreCase = true)) 0 else 1 }
-                    .thenBy { it.nama }
-            )
-            filteredList = filtered
+    // Subkategori yang relevan hanya untuk kategori utama yang dipilih
+    val availableSubCategories = remember(masterBarang, selectedCategory) {
+        if (selectedCategory == "Semua") emptyList()
+        else {
+            val subSet = linkedSetOf("Semua Subkategori")
+            masterBarang.forEach { item ->
+                if (item.matchesCategory(selectedCategory)) {
+                    val sub = item.subkategori.trim()
+                    if (sub.isNotBlank()) subSet.add(sub)
+                }
+            }
+            if (subSet.size > 1) subSet.toList() else emptyList()
         }
     }
 
-    val displayedItems = remember(filteredList, displayLimit) {
-        filteredList.take(displayLimit)
+    // Filter asinkron di background thread (Dispatchers.Default) sehingga UI thread 100% mulus dan bebas delay saat ketik
+    var filteredList by remember { mutableStateOf<List<MasterItem>>(emptyList()) }
+    var photoCount by remember { mutableIntStateOf(0) }
+    var isFiltering by remember { mutableStateOf(false) }
+
+    LaunchedEffect(masterBarang, searchQuery, selectedCategory, selectedSubCategory, onlyWithPhotos) {
+        isFiltering = true
+        val result = withContext(Dispatchers.Default) {
+            val q = searchQuery.trim()
+            val hasQ = q.isNotEmpty()
+            val tokens = if (hasQ) q.lowercase().split("\\s+".toRegex()).filter { it.isNotBlank() } else emptyList()
+            val isAllCat = selectedCategory == "Semua" || selectedCategory.isBlank()
+            val targetCatCode = if (!isAllCat) selectedCategory.takeWhile { it.isDigit() } else ""
+            val selectedCatLower = if (!isAllCat) selectedCategory.lowercase() else ""
+            val isAllSub = selectedSubCategory == "Semua Subkategori" || selectedSubCategory.isBlank()
+
+            val scoredItems = ArrayList<Pair<MasterItem, Int>>(minOf(masterBarang.size, 1000))
+            var totalPhotos = 0
+
+            for (item in masterBarang) {
+                val hasPhoto = item.hasPhoto
+                if (hasPhoto) totalPhotos++
+
+                if (onlyWithPhotos && !hasPhoto) continue
+
+                // Fast category check
+                val matchesCat = if (isAllCat) true else {
+                    val cat = item.kategori.trim()
+                    if (cat.isNotEmpty()) {
+                        cat.equals(selectedCategory, ignoreCase = true) ||
+                        (targetCatCode.isNotEmpty() && cat.startsWith(targetCatCode)) ||
+                        cat.contains(selectedCatLower, ignoreCase = true) ||
+                        selectedCatLower.contains(cat.lowercase())
+                    } else {
+                        item.matchesCategory(selectedCategory)
+                    }
+                }
+                if (!matchesCat) continue
+
+                // Fast subcategory check
+                val matchesSub = if (isAllSub) true else {
+                    item.subkategori.trim().equals(selectedSubCategory, ignoreCase = true)
+                }
+                if (!matchesSub) continue
+
+                // Fast token query matching
+                if (!hasQ) {
+                    val score = if (hasPhoto) 1000 else 0
+                    scoredItems.add(Pair(item, score))
+                } else {
+                    val sku = item.sku.lowercase()
+                    val barcode = item.barcode.lowercase()
+                    val nama = item.nama.lowercase()
+                    val cat = item.kategori.lowercase()
+                    val sub = item.subkategori.lowercase()
+
+                    val allTokensMatch = tokens.all { t ->
+                        sku.contains(t) || barcode.contains(t) || nama.contains(t) || cat.contains(t) || sub.contains(t)
+                    }
+                    if (!allTokensMatch) continue
+
+                    // Skor ranking numerik tunggal: perbandingan integer sangat cepat (0 delay)
+                    var score = if (hasPhoto) 1000 else 0
+                    val qLower = q.lowercase()
+                    if (sku == qLower || barcode == qLower) {
+                        score += 600
+                    } else if (sku.startsWith(qLower) || barcode.startsWith(qLower)) {
+                        score += 400
+                    } else if (nama.startsWith(qLower)) {
+                        score += 300
+                    } else if (nama.contains(qLower)) {
+                        score += 150
+                    }
+                    scoredItems.add(Pair(item, score))
+                }
+            }
+
+            // Urutkan berdasarkan skor numerik (descending) lalu nama (ascending)
+            scoredItems.sortWith(
+                compareByDescending<Pair<MasterItem, Int>> { it.second }
+                    .thenBy { it.first.nama }
+            )
+
+            val output = ArrayList<MasterItem>(scoredItems.size)
+            for (p in scoredItems) {
+                output.add(p.first)
+            }
+            Pair(output, totalPhotos)
+        }
+
+        filteredList = result.first
+        photoCount = result.second
+        isFiltering = false
     }
 
-    val photoCount = remember(filteredList) {
-        filteredList.count { it.hasPhoto }
+    // Paging 3 Flow untuk memuat data secara bertahap saat di-scroll (bebas lag & hemat memori)
+    val pagingDataFlow = remember(filteredList) {
+        viewModel.getPagingDataFlow(filteredList)
     }
+    val lazyPagingItems = pagingDataFlow.collectAsLazyPagingItems()
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            HubAdaptiveTopBar(
+                title = "Katalog Gambar Produk",
+                subtitle = "Pencarian SKU & Foto MasterBarang",
                 navigationIcon = {
                     IconButton(
                         onClick = onOpenDrawer,
                         modifier = Modifier.testTag("katalog_gambar_open_drawer")
                     ) {
                         Icon(Icons.Default.Menu, contentDescription = "Menu Drawer", tint = Color.White)
-                    }
-                },
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF0F766E),
-                            modifier = Modifier.size(34.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.PhotoLibrary, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                            }
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text("Katalog Gambar Produk", fontWeight = FontWeight.Bold, fontSize = 16.5.sp, color = Color.White)
-                            Text("Pencarian SKU & Foto MasterBarang", fontSize = 11.sp, color = Color(0xFFCCFBF1))
-                        }
                     }
                 },
                 actions = {
@@ -238,9 +304,7 @@ fun KatalogGambarScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0D9488)
-                )
+                containerColor = Color(0xFF1546B5)
             )
         },
         modifier = modifier
@@ -249,39 +313,26 @@ fun KatalogGambarScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(Color(0xFFF8FAFC))
+                .background(HubCanvasBg)
         ) {
             // Header Search & Toggle View
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                    .padding(horizontal = spec.screenPadding, vertical = if (spec.isCompactPda) 6.dp else 10.dp),
+                colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
                 shape = RoundedCornerShape(14.dp),
                 elevation = CardDefaults.cardElevation(2.dp)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(modifier = Modifier.padding(spec.cardPadding)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = { Text("Ketik SKU / Barcode / Nama / Kategori...", fontSize = 12.sp) },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color(0xFF0D9488)) },
-                            trailingIcon = {
-                                if (searchQuery.isNotBlank()) {
-                                    IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(18.dp))
-                                    }
-                                }
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("katalog_search_input"),
-                            singleLine = true,
-                            shape = RoundedCornerShape(10.dp)
+                        KatalogSearchInput(
+                            initialQuery = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            modifier = Modifier.weight(1f)
                         )
 
                         Spacer(Modifier.width(8.dp))
@@ -289,7 +340,7 @@ fun KatalogGambarScreen(
                         // Tombol Filter Kategori di samping pencarian
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (selectedCategory != "Semua") Color(0xFF0D9488) else Color(0xFFF1F5F9),
+                            color = if (selectedCategory != "Semua") Color(0xFF1546B5) else HubSubtleBg,
                             modifier = Modifier.size(48.dp)
                         ) {
                             IconButton(
@@ -299,7 +350,7 @@ fun KatalogGambarScreen(
                                 Icon(
                                     imageVector = Icons.Default.FilterList,
                                     contentDescription = "Pilih Kategori",
-                                    tint = if (selectedCategory != "Semua") Color.White else Color(0xFF0D9488)
+                                    tint = if (selectedCategory != "Semua") Color.White else HubAccent
                                 )
                             }
                         }
@@ -309,7 +360,7 @@ fun KatalogGambarScreen(
                         // Grid / List toggle button
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFF1F5F9),
+                            color = HubSubtleBg,
                             modifier = Modifier.size(48.dp)
                         ) {
                             IconButton(
@@ -319,10 +370,19 @@ fun KatalogGambarScreen(
                                 Icon(
                                     imageVector = if (isGridView) Icons.Default.ViewList else Icons.Default.GridView,
                                     contentDescription = "Ganti Tampilan",
-                                    tint = Color(0xFF0D9488)
+                                    tint = HubAccent
                                 )
                             }
                         }
+                    }
+
+                    if (isFiltering) {
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth().height(2.dp),
+                            color = HubAccent,
+                            trackColor = HubBlueSoft
+                        )
                     }
 
                     // Banner filter kategori aktif jika ada kategori terpilih
@@ -330,8 +390,8 @@ fun KatalogGambarScreen(
                         Spacer(Modifier.height(8.dp))
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFCCFBF1),
-                            border = BorderStroke(1.dp, Color(0xFF0D9488).copy(alpha = 0.3f)),
+                            color = HubBlueSoft,
+                            border = BorderStroke(1.dp, HubAccent.copy(alpha = 0.3f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -346,35 +406,39 @@ fun KatalogGambarScreen(
                                     Icon(
                                         Icons.Default.FilterList,
                                         contentDescription = null,
-                                        tint = Color(0xFF0F766E),
+                                        tint = HubAccent,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        "Filter Kategori: $selectedCategory",
+                                        "Kategori: $selectedCategory" +
+                                                if (selectedSubCategory != "Semua Subkategori") " > $selectedSubCategory" else "",
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF0F766E),
+                                        color = HubAccent,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 IconButton(
-                                    onClick = { selectedCategory = "Semua" },
-                                    modifier = Modifier.size(20.dp)
+                                    onClick = {
+                                        selectedCategory = "Semua"
+                                        selectedSubCategory = "Semua Subkategori"
+                                    },
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         Icons.Default.Close,
                                         contentDescription = "Hapus Filter Kategori",
-                                        tint = Color(0xFF0F766E),
-                                        modifier = Modifier.size(15.dp)
+                                        tint = HubAccent,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
                         }
                     }
 
-                    // Kategori & Filter Ada Foto horizontal pills
+                    // Kategori Utama & Filter Ada Foto horizontal pills
                     Spacer(Modifier.height(8.dp))
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -391,7 +455,7 @@ fun KatalogGambarScreen(
                                         imageVector = Icons.Default.CameraAlt,
                                         contentDescription = null,
                                         modifier = Modifier.size(15.dp),
-                                        tint = if (onlyWithPhotos) Color(0xFF0D9488) else Color.Gray
+                                        tint = if (onlyWithPhotos) HubAccent else HubInkMuted
                                     )
                                 },
                                 label = {
@@ -404,7 +468,7 @@ fun KatalogGambarScreen(
                             )
                         }
 
-                        // Tombol Pilih Kategori Pop-up
+                        // Tombol Pilih Kategori Pop-up (Hanya Kategori Utama)
                         item {
                             FilterChip(
                                 selected = selectedCategory != "Semua",
@@ -414,7 +478,7 @@ fun KatalogGambarScreen(
                                         imageVector = Icons.Default.FilterList,
                                         contentDescription = null,
                                         modifier = Modifier.size(14.dp),
-                                        tint = if (selectedCategory != "Semua") Color(0xFF0D9488) else Color.Gray
+                                        tint = if (selectedCategory != "Semua") HubAccent else HubInkMuted
                                     )
                                 },
                                 label = {
@@ -437,6 +501,30 @@ fun KatalogGambarScreen(
                             }
                         }
                     }
+
+                    // Subkategori horizontal pills (hanya muncul saat ada kategori utama yang memiliki subkategori)
+                    if (availableSubCategories.isNotEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            contentPadding = PaddingValues(horizontal = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            items(availableSubCategories) { sub ->
+                                FilterChip(
+                                    selected = selectedSubCategory == sub,
+                                    onClick = { selectedSubCategory = sub },
+                                    label = {
+                                        Text(
+                                            sub,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = if (selectedSubCategory == sub) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -452,29 +540,29 @@ fun KatalogGambarScreen(
                     Text(
                         text = "Ditemukan ${filteredList.size} produk",
                         fontSize = 11.5.sp,
-                        color = Color.DarkGray,
+                        color = HubInkMuted,
                         fontWeight = FontWeight.Medium
                     )
                     if (photoCount > 0) {
                         Text(
                             text = " • $photoCount ada foto",
                             fontSize = 11.sp,
-                            color = Color(0xFF0D9488),
+                            color = HubAccent,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
                 Text(
-                    text = if (displayedItems.size < filteredList.size) "Menampilkan ${displayedItems.size} teratas" else "Ketuk untuk perbesar",
+                    text = if (lazyPagingItems.itemCount < filteredList.size) "Paging 3: ${lazyPagingItems.itemCount} dari ${filteredList.size}" else "Ketuk untuk perbesar",
                     fontSize = 10.5.sp,
-                    color = Color(0xFF0D9488),
+                    color = HubAccent,
                     fontWeight = FontWeight.SemiBold
                 )
             }
 
             Spacer(Modifier.height(4.dp))
 
-            // Main Content: Grid or List
+            // Main Content: Grid or List via Paging 3
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -492,78 +580,95 @@ fun KatalogGambarScreen(
                             imageVector = Icons.Default.ImageNotSupported,
                             contentDescription = null,
                             modifier = Modifier.size(56.dp),
-                            tint = Color.LightGray
+                            tint = HubInkMuted
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(
                             text = if (searchQuery.isNotBlank()) "Tidak ada produk cocok dengan '$searchQuery'" else "Belum ada data barang",
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
-                            color = Color.Gray
+                            color = HubInkMuted
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = "Tekan tombol sinkronkan di kanan atas untuk memuat dari spreadsheet",
                             fontSize = 11.5.sp,
-                            color = Color.Gray
+                            color = HubInkMuted
                         )
                     }
                 } else if (isGridView) {
+                    val gridColumns = if (spec.isNarrowWidth) 1 else 2
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        contentPadding = PaddingValues(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        columns = GridCells.Fixed(gridColumns),
+                        contentPadding = PaddingValues(spec.screenPadding),
+                        horizontalArrangement = Arrangement.spacedBy(spec.itemSpacing),
+                        verticalArrangement = Arrangement.spacedBy(spec.itemSpacing),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        itemsIndexed(displayedItems, key = { index, item -> "${item.sku}_$index" }) { _, item ->
-                            ProductImageGridCard(
-                                item = item,
-                                onClick = { previewItem = item }
-                            )
+                        items(
+                            count = lazyPagingItems.itemCount,
+                            key = lazyPagingItems.itemKey { "${it.sku}_${it.barcode}" }
+                        ) { index ->
+                            val item = lazyPagingItems[index]
+                            if (item != null) {
+                                ProductImageGridCard(
+                                    item = item,
+                                    onClick = { previewItem = item }
+                                )
+                            }
                         }
 
-                        if (displayedItems.size < filteredList.size) {
-                            item(span = { GridItemSpan(2) }) {
-                                OutlinedButton(
-                                    onClick = { displayLimit += 80 },
+                        // Paging 3 append loader: memuat halaman berikutnya otomatis saat di-scroll
+                        if (lazyPagingItems.loadState.append is LoadState.Loading) {
+                            item(span = { GridItemSpan(gridColumns) }) {
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 12.dp),
-                                    shape = RoundedCornerShape(10.dp)
+                                        .padding(16.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Muat 80 Produk Lainnya (${filteredList.size - displayedItems.size} tersisa)", fontSize = 12.sp)
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(24.dp),
+                                        strokeWidth = 2.dp,
+                                        color = HubAccent
+                                    )
                                 }
                             }
                         }
                     }
                 } else {
                     LazyColumn(
-                        contentPadding = PaddingValues(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(spec.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(spec.itemSpacing),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        itemsIndexed(displayedItems, key = { index, item -> "${item.sku}_$index" }) { _, item ->
-                            ProductImageListCard(
-                                item = item,
-                                onClick = { previewItem = item }
-                            )
+                        items(
+                            count = lazyPagingItems.itemCount,
+                            key = lazyPagingItems.itemKey { "${it.sku}_${it.barcode}" }
+                        ) { index ->
+                            val item = lazyPagingItems[index]
+                            if (item != null) {
+                                ProductImageListCard(
+                                    item = item,
+                                    onClick = { previewItem = item }
+                                )
+                            }
                         }
 
-                        if (displayedItems.size < filteredList.size) {
+                        // Paging 3 append loader: memuat halaman berikutnya otomatis saat di-scroll
+                        if (lazyPagingItems.loadState.append is LoadState.Loading) {
                             item {
-                                OutlinedButton(
-                                    onClick = { displayLimit += 80 },
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 12.dp),
-                                    shape = RoundedCornerShape(10.dp)
+                                        .padding(16.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Muat 80 Produk Lainnya (${filteredList.size - displayedItems.size} tersisa)", fontSize = 12.sp)
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(24.dp),
+                                        strokeWidth = 2.dp,
+                                        color = HubAccent
+                                    )
                                 }
                             }
                         }
@@ -601,6 +706,7 @@ fun ProductImageGridCard(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val spec = LocalHubViewportSpec.current
     val imageUrl = item.effectiveImageUrl
 
     Card(
@@ -609,43 +715,81 @@ fun ProductImageGridCard(
             .clickable { onClick() }
             .testTag("katalog_grid_item_${item.sku}"),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
+        border = BorderStroke(1.dp, HubCardBorder),
         elevation = CardDefaults.cardElevation(2.dp)
     ) {
         Column {
-            // Container Gambar
+            // 1. Header Kode SKU & Kategori (Muncul Seketika saat Pencarian)
+            Surface(
+                color = HubSubtleBg,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = item.sku,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 11.5.sp,
+                        color = HubAccent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (item.hasPhoto) {
+                        Surface(
+                            color = HubBlueSoft,
+                            shape = RoundedCornerShape(4.dp)
+                        ) {
+                            Text(
+                                text = "FOTO",
+                                color = HubAccent,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2. Container Gambar (Asynchronous, placeholder instan tanpa blocking rendering kode)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .background(Color(0xFFF1F5F9)),
+                    .background(HubSubtleBg),
                 contentAlignment = Alignment.Center
             ) {
-                SubcomposeAsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(imageUrl)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = item.nama,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit,
-                    loading = {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = Color(0xFF0D9488))
-                        }
-                    },
-                    error = {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(8.dp)
-                        ) {
-                            Icon(Icons.Default.Image, contentDescription = null, tint = Color.LightGray, modifier = Modifier.size(36.dp))
-                            Spacer(Modifier.height(4.dp))
-                            Text("Foto Belum Tersedia", fontSize = 9.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
-                        }
-                    }
+                // Placeholder ikon yang langsung tampil tanpa menunggu unduh foto
+                Icon(
+                    imageVector = Icons.Default.Image,
+                    contentDescription = null,
+                    tint = HubInkMuted,
+                    modifier = Modifier.size(36.dp)
                 )
+
+                if (imageUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(imageUrl)
+                            .size(if (spec.isLowRamDevice) 240 else 360)
+                            .crossfade(!spec.isLowRamDevice)
+                            .listener(
+                                onSuccess = { _, _ -> PhotoStatusTracker.markHasPhoto(item.sku, true) },
+                                onError = { _, _ -> PhotoStatusTracker.markHasPhoto(item.sku, false) }
+                            )
+                            .build(),
+                        contentDescription = item.nama,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit
+                    )
+                }
 
                 // Badge harga di atas gambar
                 Surface(
@@ -663,55 +807,38 @@ fun ProductImageGridCard(
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
-
-                // Badge Ada Foto jika produk memiliki foto
-                if (item.hasPhoto) {
-                    Surface(
-                        color = Color(0xFF0D9488),
-                        shape = RoundedCornerShape(bottomEnd = 8.dp),
-                        modifier = Modifier.align(Alignment.TopStart)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.CameraAlt, contentDescription = null, tint = Color.White, modifier = Modifier.size(10.dp))
-                            Spacer(Modifier.width(3.dp))
-                            Text("Ada Foto", color = Color.White, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
             }
 
-            // Deskripsi Teks
+            // 3. Deskripsi Teks Produk
             Column(modifier = Modifier.padding(10.dp)) {
-                Text(
-                    text = item.sku,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
-                    color = Color(0xFF0D9488),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(2.dp))
                 Text(
                     text = item.nama,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 12.sp,
-                    color = Color(0xFF1E293B),
+                    color = HubInkPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     lineHeight = 16.sp
                 )
-                if (item.kategori.isNotBlank()) {
+                if (item.effectiveCategory.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = item.kategori,
+                        text = item.effectiveCategory,
                         fontSize = 9.5.sp,
-                        color = Color.Gray,
+                        color = HubAccent,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (item.barcode.isNotBlank() && item.barcode != item.sku) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Bar: ${item.barcode}",
+                        fontSize = 9.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = HubInkMuted,
+                        maxLines = 1
                     )
                 }
             }
@@ -725,6 +852,7 @@ fun ProductImageListCard(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val spec = LocalHubViewportSpec.current
     val imageUrl = item.effectiveImageUrl
 
     Card(
@@ -733,7 +861,8 @@ fun ProductImageListCard(
             .clickable { onClick() }
             .testTag("katalog_list_item_${item.sku}"),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
+        border = BorderStroke(1.dp, HubCardBorder),
         elevation = CardDefaults.cardElevation(1.5.dp)
     ) {
         Row(
@@ -742,31 +871,36 @@ fun ProductImageListCard(
                 .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Thumbnail kotak
+            // Thumbnail kotak instan dengan AsyncImage di atas placeholder
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = Color(0xFFF1F5F9),
+                color = HubSubtleBg,
                 modifier = Modifier.size(72.dp)
             ) {
-                SubcomposeAsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(imageUrl)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = item.nama,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit,
-                    loading = {
-                        Box(contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF0D9488))
-                        }
-                    },
-                    error = {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Image, contentDescription = null, tint = Color.LightGray, modifier = Modifier.size(24.dp))
-                        }
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Icon(
+                        imageVector = Icons.Default.Image,
+                        contentDescription = null,
+                        tint = HubInkMuted,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    if (imageUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(imageUrl)
+                                .size(if (spec.isLowRamDevice) 112 else 160)
+                                .crossfade(!spec.isLowRamDevice)
+                                .listener(
+                                    onSuccess = { _, _ -> PhotoStatusTracker.markHasPhoto(item.sku, true) },
+                                    onError = { _, _ -> PhotoStatusTracker.markHasPhoto(item.sku, false) }
+                                )
+                                .build(),
+                            contentDescription = item.nama,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit
+                        )
                     }
-                )
+                }
             }
 
             Spacer(Modifier.width(12.dp))
@@ -784,17 +918,17 @@ fun ProductImageListCard(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
-                            color = Color(0xFF0D9488)
+                            color = HubAccent
                         )
                         if (item.hasPhoto) {
                             Spacer(Modifier.width(6.dp))
                             Surface(
-                                color = Color(0xFFCCFBF1),
+                                color = HubBlueSoft,
                                 shape = RoundedCornerShape(4.dp)
                             ) {
                                 Text(
                                     text = "ADA FOTO",
-                                    color = Color(0xFF0F766E),
+                                    color = HubAccent,
                                     fontSize = 8.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
@@ -806,7 +940,7 @@ fun ProductImageListCard(
                         text = FormatUtil.formatRupiah(item.harga),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = Color(0xFF059669)
+                        color = HubStatusSuccess
                     )
                 }
                 Spacer(Modifier.height(2.dp))
@@ -814,19 +948,19 @@ fun ProductImageListCard(
                     text = item.nama,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 12.5.sp,
-                    color = Color(0xFF1E293B),
+                    color = HubInkPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (item.kategori.isNotBlank() || item.barcode.isNotBlank()) {
+                if (item.effectiveCategory.isNotBlank() || item.barcode.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = listOfNotNull(
                             item.barcode.takeIf { it.isNotBlank() }?.let { "Bar: $it" },
-                            item.kategori.takeIf { it.isNotBlank() }
+                            item.effectiveCategory.takeIf { it.isNotBlank() }
                         ).joinToString(" • "),
                         fontSize = 10.5.sp,
-                        color = Color.Gray,
+                        color = HubInkMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -842,6 +976,7 @@ fun ProductImageDetailModal(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val spec = LocalHubViewportSpec.current
     val imageUrl = item.effectiveImageUrl
     var isZoomed by remember { mutableStateOf(false) }
 
@@ -859,16 +994,16 @@ fun ProductImageDetailModal(
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 16.dp),
+                .hubAdaptiveDialogWidth()
+                .padding(vertical = if (spec.isShortHeight) 8.dp else 16.dp),
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
             elevation = CardDefaults.cardElevation(8.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(spec.cardPadding)
             ) {
                 // Header Top
                 Row(
@@ -876,22 +1011,22 @@ fun ProductImageDetailModal(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Pratinjau Foto Produk",
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
-                            color = Color(0xFF0F172A)
+                            color = HubInkPrimary
                         )
                         Text(
                             text = "SKU: ${item.sku}",
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.5.sp,
-                            color = Color(0xFF0D9488),
+                            color = HubAccent,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
-                    IconButton(onClick = onDismiss) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
                         Icon(Icons.Default.Clear, contentDescription = "Tutup")
                     }
                 }
@@ -899,20 +1034,26 @@ fun ProductImageDetailModal(
                 Spacer(Modifier.height(10.dp))
 
                 // High-res Image Box
+                val boxHeight = if (spec.isShortHeight) {
+                    if (isZoomed) 220.dp else 160.dp
+                } else {
+                    if (isZoomed) 320.dp else 240.dp
+                }
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFFF8FAFC),
+                    color = HubSubtleBg,
                     border = CardDefaults.outlinedCardBorder(),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (isZoomed) 320.dp else 240.dp)
+                        .height(boxHeight)
                         .clickable { isZoomed = !isZoomed }
                 ) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         SubcomposeAsyncImage(
                             model = ImageRequest.Builder(context)
                                 .data(imageUrl)
-                                .crossfade(true)
+                                .size(if (spec.isLowRamDevice) 600 else 900)
+                                .crossfade(!spec.isLowRamDevice)
                                 .build(),
                             contentDescription = item.nama,
                             modifier = Modifier
@@ -921,15 +1062,15 @@ fun ProductImageDetailModal(
                             contentScale = if (isZoomed) ContentScale.Crop else ContentScale.Fit,
                             loading = {
                                 Box(contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(color = Color(0xFF0D9488), strokeWidth = 3.dp)
+                                    CircularProgressIndicator(color = HubAccent, strokeWidth = 3.dp)
                                 }
                             },
                             error = {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(Icons.Default.ImageNotSupported, contentDescription = null, tint = Color.LightGray, modifier = Modifier.size(48.dp))
+                                    Icon(Icons.Default.ImageNotSupported, contentDescription = null, tint = HubInkMuted, modifier = Modifier.size(48.dp))
                                     Spacer(Modifier.height(6.dp))
-                                    Text("Gambar Belum Tersedia di Server", fontSize = 11.5.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
-                                    Text("URL: $imageUrl", fontSize = 9.sp, color = Color.LightGray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("Gambar Belum Tersedia di Server", fontSize = 11.5.sp, color = HubInkMuted, fontWeight = FontWeight.Medium)
+                                    Text("URL: $imageUrl", fontSize = 9.sp, color = HubInkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         )
@@ -961,7 +1102,7 @@ fun ProductImageDetailModal(
                     text = item.nama,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
-                    color = Color(0xFF1E293B)
+                    color = HubInkPrimary
                 )
 
                 Spacer(Modifier.height(4.dp))
@@ -974,13 +1115,13 @@ fun ProductImageDetailModal(
                     Text(
                         text = "Harga Jual:",
                         fontSize = 12.sp,
-                        color = Color.Gray
+                        color = HubInkMuted
                     )
                     Text(
                         text = FormatUtil.formatRupiah(item.harga),
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
-                        color = Color(0xFF059669)
+                        color = HubStatusSuccess
                     )
                 }
 
@@ -994,7 +1135,7 @@ fun ProductImageDetailModal(
                         Text(
                             text = "Barcode:",
                             fontSize = 12.sp,
-                            color = Color.Gray
+                            color = HubInkMuted
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -1010,7 +1151,7 @@ fun ProductImageDetailModal(
                                 modifier = Modifier
                                     .size(14.dp)
                                     .clickable { copyToClipboard("Barcode", item.barcode) },
-                                tint = Color(0xFF0D9488)
+                                tint = HubAccent
                             )
                         }
                     }
@@ -1026,13 +1167,13 @@ fun ProductImageDetailModal(
                         Text(
                             text = "Kategori:",
                             fontSize = 12.sp,
-                            color = Color.Gray
+                            color = HubInkMuted
                         )
                         Text(
                             text = item.effectiveCategory,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color.DarkGray
+                            color = HubInkPrimary
                         )
                     }
                 }
@@ -1040,49 +1181,141 @@ fun ProductImageDetailModal(
                 Spacer(Modifier.height(14.dp))
 
                 // Actions row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                if (imageUrl.isNotBlank()) {
+                    HubResponsivePair(
+                        horizontalSpacing = 8.dp,
+                        verticalSpacing = 8.dp,
+                        first = { mod ->
+                            OutlinedButton(
+                                onClick = { copyToClipboard("SKU", item.sku) },
+                                modifier = mod.minActionHeight(42.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                            ) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Salin SKU", fontSize = 11.5.sp)
+                            }
+                        },
+                        second = { mod ->
+                            Button(
+                                onClick = {
+                                    try {
+                                        if (imageUrl.startsWith("file://")) {
+                                            Toast.makeText(context, "Foto aset lokal sudah tampil dalam resolusi penuh", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(imageUrl)).apply {
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            context.startActivity(intent)
+                                        }
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, "Tidak dapat membuka tautan gambar: ${e.message}", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                modifier = mod.minActionHeight(42.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1546B5)),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                            ) {
+                                Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
+                                Spacer(Modifier.width(4.dp))
+                                Text("Buka Gambar", fontSize = 11.5.sp, color = Color.White)
+                            }
+                        }
+                    )
+                } else {
                     OutlinedButton(
                         onClick = { copyToClipboard("SKU", item.sku) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minActionHeight(42.dp),
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                     ) {
                         Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Salin SKU", fontSize = 11.5.sp)
-                    }
-
-                    if (imageUrl.isNotBlank()) {
-                        Button(
-                            onClick = {
-                                try {
-                                    if (imageUrl.startsWith("file://")) {
-                                        Toast.makeText(context, "Foto aset lokal sudah tampil dalam resolusi penuh", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(imageUrl)).apply {
-                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        }
-                                        context.startActivity(intent)
-                                    }
-                                } catch (e: Exception) {
-                                    Toast.makeText(context, "Tidak dapat membuka tautan gambar: ${e.message}", Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488)),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
-                        ) {
-                            Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
-                            Spacer(Modifier.width(4.dp))
-                            Text("Buka Gambar", fontSize = 11.5.sp, color = Color.White)
-                        }
                     }
                 }
             }
         }
     }
 }
+
+/**
+ * Isolated search input component:
+ * Maintains its own local text state so typing never triggers recomposition of the
+ * main catalog screen, categories, or the heavy product grid/list.
+ * Automatically debounces parent updates for silky smooth, zero-latency typing.
+ */
+@Composable
+fun KatalogSearchInput(
+    initialQuery: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val focusManager = LocalFocusManager.current
+    var text by remember { mutableStateOf(initialQuery) }
+
+    // Sync when cleared or updated externally
+    LaunchedEffect(initialQuery) {
+        if (initialQuery != text) {
+            text = initialQuery
+        }
+    }
+
+    // Debounce text changes so parent filtering only runs when typing pauses
+    LaunchedEffect(text) {
+        if (text == initialQuery) return@LaunchedEffect
+        if (text.isBlank()) {
+            onQueryChange("")
+        } else {
+            kotlinx.coroutines.delay(200)
+            onQueryChange(text)
+        }
+    }
+
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        placeholder = { Text("Ketik SKU / Barcode / Nama / Kategori...", fontSize = 12.sp) },
+        leadingIcon = {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = HubAccent
+            )
+        },
+        trailingIcon = {
+            if (text.isNotBlank()) {
+                IconButton(
+                    onClick = {
+                        text = ""
+                        onQueryChange("")
+                    },
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(18.dp))
+                }
+            }
+        },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(
+            onSearch = {
+                onQueryChange(text)
+                focusManager.clearFocus()
+            }
+        ),
+        modifier = modifier
+            .pdaScannerEnter {
+                onQueryChange(text)
+                focusManager.clearFocus()
+            }
+            .testTag("katalog_search_input"),
+        singleLine = true,
+        shape = RoundedCornerShape(10.dp)
+    )
+}
+

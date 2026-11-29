@@ -51,7 +51,8 @@ data class StockOpnameEntity(
             checklist = paddedCl,
             lainnya = lainnyaList,
             usulan = if (usulanList.isEmpty()) listOf("") else usulanList,
-            timestamp = timestamp
+            timestamp = timestamp,
+            isSynced = isSynced
         )
     }
 

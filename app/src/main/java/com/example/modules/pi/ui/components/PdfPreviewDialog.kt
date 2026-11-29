@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.modules.pi.ui.PiViewModel
+import com.example.ui.theme.HubCanvasBg
 
 @Composable
 fun PdfPreviewDialog(
@@ -104,7 +105,7 @@ fun PdfPreviewDialog(
                                     fontSize = 14.sp
                                 )
                                 Text(
-                                    text = "1 Lembar Kertas A4 (Tersimpan ke Sheets)",
+                                    text = "1 Lembar Kertas A4 • Siap Cetak & Kirim",
                                     fontSize = 10.5.sp,
                                     color = MaterialTheme.colorScheme.outline
                                 )
@@ -120,7 +121,7 @@ fun PdfPreviewDialog(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .background(Color(0xFFE0E0E0))
+                        .background(HubCanvasBg)
                         .verticalScroll(scrollState)
                         .padding(12.dp),
                     contentAlignment = Alignment.TopCenter
@@ -169,10 +170,12 @@ fun PdfPreviewDialog(
                             .padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        val isPdfReady = bitmap != null
                         Button(
                             onClick = {
                                 viewModel.printCurrentPdf(context)
                             },
+                            enabled = isPdfReady,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary
@@ -188,6 +191,7 @@ fun PdfPreviewDialog(
                             onClick = {
                                 viewModel.shareCurrentPdf(context)
                             },
+                            enabled = isPdfReady,
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.weight(1.1f)
                         ) {
@@ -199,6 +203,7 @@ fun PdfPreviewDialog(
                             onClick = {
                                 viewModel.openCurrentPdf(context)
                             },
+                            enabled = isPdfReady,
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.weight(1f)
                         ) {

@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.modules.stockopname.data.model.StockOpnameConstants
+import com.example.ui.theme.HubInkMuted
+import com.example.ui.theme.HubInkPrimary
 
 @Composable
 fun CompanyHeader(modifier: Modifier = Modifier) {
@@ -65,30 +67,30 @@ fun CompanyHeader(modifier: Modifier = Modifier) {
                         fontSize = 15.sp,
                         letterSpacing = 0.5.sp
                     ),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = HubInkPrimary
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Row {
                     Text(
                         text = "Office : ",
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 14.sp),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = HubInkPrimary
                     )
                     Text(
                         text = StockOpnameConstants.COMPANY_OFFICE,
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = HubInkMuted
                     )
                 }
                 Text(
                     text = StockOpnameConstants.COMPANY_CITY,
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = HubInkMuted
                 )
                 Text(
                     text = StockOpnameConstants.COMPANY_CONTACT,
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, lineHeight = 14.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = HubInkMuted
                 )
             }
         }
@@ -96,7 +98,7 @@ fun CompanyHeader(modifier: Modifier = Modifier) {
         Spacer(modifier = Modifier.height(10.dp))
         HorizontalDivider(
             thickness = 2.dp,
-            color = Color.Black
+            color = HubInkPrimary
         )
     }
 }

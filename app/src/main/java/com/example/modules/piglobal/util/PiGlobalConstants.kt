@@ -201,4 +201,68 @@ object PiGlobalConstants {
             iso
         }
     }
+
+    fun dmyToIso(dmy: String): String {
+        return try {
+            val parts = dmy.split("-")
+            if (parts.size == 3 && parts[0].length <= 2) {
+                val day = parts[0].padStart(2, '0')
+                val month = parts[1].padStart(2, '0')
+                val year = parts[2]
+                "$year-$month-$day"
+            } else dmy
+        } catch (e: Exception) {
+            dmy
+        }
+    }
+
+    fun parseDateTimeMillis(raw: String, fallback: Long = 0L): Long {
+        val clean = raw.trim()
+        if (clean.isBlank()) return fallback
+
+        val utcFormats = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'"
+        )
+        for (pattern in utcFormats) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = java.util.TimeZone.getTimeZone("UTC")
+                }
+                sdf.parse(clean)?.let { return it.time }
+            } catch (_: Exception) {}
+        }
+
+        val localFormats = listOf(
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy-MM-dd'T'HH:mm:ss.SSS",
+            "yyyy-MM-dd'T'HH:mm:ss",
+            "dd/MM/yyyy HH:mm:ss",
+            "dd-MM-yyyy HH:mm:ss",
+            "yyyy/MM/dd HH:mm:ss",
+            "dd/MM/yyyy HH:mm",
+            "dd-MM-yyyy HH:mm",
+            "yyyy-MM-dd HH:mm",
+            "yyyy-MM-dd",
+            "dd-MM-yyyy",
+            "dd/MM/yyyy",
+            "yyyy/MM/dd"
+        )
+        for (pattern in localFormats) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.getDefault()).apply {
+                    isLenient = false
+                }
+                sdf.parse(clean)?.let { return it.time }
+            } catch (_: Exception) {}
+        }
+        return fallback
+    }
+
+    fun parseDateOnlyMillis(raw: String): Long {
+        val clean = raw.trim()
+        if (clean.isBlank()) return 0L
+        val dateToken = clean.split(" ", "T").firstOrNull().orEmpty()
+        return parseDateTimeMillis(dateToken, parseDateTimeMillis(clean, 0L))
+    }
 }

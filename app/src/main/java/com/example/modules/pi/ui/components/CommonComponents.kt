@@ -1,13 +1,11 @@
 package com.example.modules.pi.ui.components
 
-import android.graphics.BitmapFactory
-import android.util.Base64
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,13 +19,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAPhoto
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,25 +48,53 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.modules.pi.data.model.ChecklistItem
+import com.example.modules.pi.util.ImageUtils
+import com.example.modules.piglobal.util.NumericOutlinedTextField
+import com.example.ui.theme.HubBlueContainer
+import com.example.ui.theme.HubInkMuted
+import com.example.ui.theme.HubInkPrimary
+import com.example.ui.theme.HubResponsivePair
+import com.example.ui.theme.HubStatusError
+import com.example.ui.theme.HubStatusErrorBg
+import com.example.ui.theme.HubStatusSuccess
+import com.example.ui.theme.HubStatusSuccessBg
+import com.example.ui.theme.HubStatusWarning
+import com.example.ui.theme.HubStatusWarningBg
+import com.example.ui.theme.HubSurfaceColor
+import com.example.ui.theme.LocalHubDarkTheme
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.minActionHeight
+import com.example.ui.theme.pdaFormFieldOrder
 
-val BannerEditBg = Color(0xFFFFF8E1)
-val BannerEditBorder = Color(0xFFFFB300)
-val HeaderTableBlue = Color(0xFFD9E1F2)
-val PinkSelisih = Color(0xFFFFCDD2)
-val PinkSelisihBorder = Color(0xFFE57373)
-val RewardGreen = Color(0xFFE8F5E9)
-val RewardGreenBorder = Color(0xFF81C784)
-val RewardGreenText = Color(0xFF1B5E20)
+val BannerEditBg: Color
+    @Composable get() = HubStatusWarningBg
+val BannerEditBorder: Color
+    @Composable get() = HubStatusWarning.copy(alpha = 0.55f)
+val HeaderTableBlue: Color
+    @Composable get() = if (LocalHubDarkTheme.current) HubBlueContainer else Color(0xFFD9E1F2)
+val PinkSelisih: Color
+    @Composable get() = HubStatusErrorBg
+val PinkSelisihBorder: Color
+    @Composable get() = HubStatusError.copy(alpha = 0.5f)
+val RewardGreen: Color
+    @Composable get() = HubStatusSuccessBg
+val RewardGreenBorder: Color
+    @Composable get() = HubStatusSuccess.copy(alpha = 0.5f)
+val RewardGreenText: Color
+    @Composable get() = HubStatusSuccess
 
 @Composable
 fun EditModeBanner(
@@ -88,19 +122,21 @@ fun EditModeBanner(
                     text = "MODE EDIT RIWAYAT",
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
-                    color = Color(0xFFB78103)
+                    color = HubStatusWarning
                 )
                 Text(
                     text = "Memperbarui ID: $idPi",
                     fontSize = 11.sp,
-                    color = Color.Black
+                    color = HubInkPrimary
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
             OutlinedButton(
                 onClick = onExitEditMode,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.testTag("btn_keluar_edit")
+                modifier = Modifier
+                    .minActionHeight()
+                    .testTag("btn_keluar_edit")
             ) {
                 Text("Berita Acara Baru", fontSize = 11.sp)
             }
@@ -123,34 +159,34 @@ fun CurrencyInputField(
     val bg = when {
         isHighlight -> PinkSelisih
         isReward -> RewardGreen
-        else -> MaterialTheme.colorScheme.surface
+        else -> HubSurfaceColor
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        OutlinedTextField(
+        NumericOutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            label = { Text(label, fontSize = 12.sp) },
+            separator = '.',
             readOnly = isReadOnly,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            label = { Text(label, fontSize = 12.sp) },
             prefix = { Text("Rp ", fontWeight = FontWeight.SemiBold, fontSize = 13.sp) },
             modifier = Modifier
                 .fillMaxWidth()
                 .background(bg, RoundedCornerShape(8.dp))
-                .testTag(testTag),
-            singleLine = true
+                .testTag(testTag)
         )
         if (!subtitle.isNullOrBlank()) {
             Text(
                 text = subtitle,
                 fontSize = 10.5.sp,
-                color = if (isReward) RewardGreenText else MaterialTheme.colorScheme.outline,
+                color = if (isReward) RewardGreenText else HubInkMuted,
                 modifier = Modifier.padding(start = 4.dp, top = 2.dp)
             )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChecklistCardItem(
     item: ChecklistItem,
@@ -170,21 +206,24 @@ fun ChecklistCardItem(
                 text = item.uraian,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.sp,
-                color = Color.Black,
+                color = HubInkPrimary,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
             )
         }
         return
     }
 
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
+
     Card(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = HubSurfaceColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(if (spec.isCompactPda) 8.dp else 10.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -235,49 +274,162 @@ fun ChecklistCardItem(
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
-            Row(
+            var keteranganExpanded by remember { mutableStateOf(false) }
+
+            HubResponsivePair(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = item.realisasi,
-                    onValueChange = { onUpdate(item.copy(realisasi = it)) },
-                    label = { Text("Realisasi (merumus %)", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = item.keterangan,
-                    onValueChange = { onUpdate(item.copy(keterangan = it)) },
-                    label = { Text("Keterangan", fontSize = 10.sp) },
-                    modifier = Modifier.weight(1.2f),
-                    singleLine = true
-                )
-            }
-            // Quick preset chips for Realisasi
+                horizontalSpacing = 8.dp,
+                verticalSpacing = 8.dp,
+                firstWeight = 1f,
+                secondWeight = 1.2f,
+                first = { itemMod ->
+                    OutlinedTextField(
+                        value = item.realisasi,
+                        onValueChange = { onUpdate(item.copy(realisasi = it)) },
+                        label = { Text("Realisasi (%)", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                        placeholder = { Text("Isi %", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline) },
+                        modifier = itemMod.pdaFormFieldOrder(focusManager, moveNextOnEnter = true),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Next
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focusManager.moveFocus(FocusDirection.Next) }
+                        )
+                    )
+                },
+                second = { itemMod ->
+                    ExposedDropdownMenuBox(
+                        expanded = keteranganExpanded,
+                        onExpandedChange = { keteranganExpanded = it },
+                        modifier = itemMod
+                    ) {
+                    OutlinedTextField(
+                        value = if (item.keterangan.isBlank()) "Pilih..." else item.keterangan,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Keterangan", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = keteranganExpanded) },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                            focusedTextColor = when (item.keterangan.lowercase()) {
+                                "done" -> HubStatusSuccess
+                                "tidak" -> HubStatusError
+                                else -> HubInkPrimary
+                            },
+                            unfocusedTextColor = when (item.keterangan.lowercase()) {
+                                "done" -> HubStatusSuccess
+                                "tidak" -> HubStatusError
+                                else -> if (item.keterangan.isBlank()) HubInkMuted else HubInkPrimary
+                            }
+                        ),
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth(),
+                        singleLine = true
+                    )
+                    ExposedDropdownMenu(
+                        expanded = keteranganExpanded,
+                        onDismissRequest = { keteranganExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Done",
+                                    fontWeight = FontWeight.Bold,
+                                    color = HubStatusSuccess
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = HubStatusSuccess
+                                )
+                            },
+                            onClick = {
+                                onUpdate(item.copy(keterangan = "Done"))
+                                keteranganExpanded = false
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Tidak",
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Cancel,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            onClick = {
+                                onUpdate(item.copy(keterangan = "Tidak"))
+                                keteranganExpanded = false
+                            }
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("Kosongkan (-)", color = MaterialTheme.colorScheme.outline) },
+                            onClick = {
+                                onUpdate(item.copy(keterangan = ""))
+                                keteranganExpanded = false
+                            }
+                        )
+                    }
+                }
+                }
+            )
+            // Quick preset chips for Realisasi percentage
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                listOf("100%", "90%", "80%", "Done").forEach { preset ->
+                Text(
+                    text = "Preset:",
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.outline
+                )
+                listOf("100%", "90%", "80%", "0%").forEach { preset ->
+                    val isSelected = item.realisasi.equals(preset, ignoreCase = true)
                     Surface(
                         modifier = Modifier
                             .clickable {
-                                onUpdate(item.copy(realisasi = preset, keterangan = if (preset == "Done") "Done" else item.keterangan))
+                                if (isSelected) {
+                                    onUpdate(item.copy(realisasi = ""))
+                                } else {
+                                    onUpdate(item.copy(realisasi = preset))
+                                }
                             },
-                        color = if (item.realisasi.equals(preset, ignoreCase = true)) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                         shape = RoundedCornerShape(4.dp)
                     ) {
                         Text(
                             text = preset,
                             fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (item.realisasi.equals(preset, ignoreCase = true)) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
+                }
+                if (item.realisasi.isNotBlank()) {
+                    Text(
+                        text = "Reset",
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier
+                            .clickable { onUpdate(item.copy(realisasi = "")) }
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    )
                 }
             }
         }
@@ -288,32 +440,28 @@ fun ChecklistCardItem(
 fun PhotoSlotCard(
     title: String,
     base64Data: String,
-    onPhotoSelected: (android.net.Uri) -> Unit,
+    onPhotoSelected: (Uri) -> Unit,
     onClearPhoto: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val spec = LocalHubViewportSpec.current
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) onPhotoSelected(uri)
     }
 
-    val bitmap = remember(base64Data) {
-        if (base64Data.isNotBlank() && base64Data.contains(",")) {
-            try {
-                val cleanBase64 = base64Data.substringAfter(",")
-                val decoded = Base64.decode(cleanBase64, Base64.DEFAULT)
-                BitmapFactory.decodeByteArray(decoded, 0, decoded.size)
-            } catch (e: Exception) {
-                null
-            }
-        } else null
+    val bitmap = remember(base64Data, spec.isLowRamDevice) {
+        ImageUtils.decodeSampledBase64Bitmap(
+            base64Data = base64Data,
+            maxDim = if (spec.isLowRamDevice) 360 else 480
+        )
     }
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .height(180.dp),
+            .height(if (spec.isCompactPda) 140.dp else 180.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         shape = RoundedCornerShape(10.dp)
     ) {

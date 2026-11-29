@@ -59,4 +59,72 @@ object DateUtils {
             .joinToString("")
         return "PI-$timeTag-$randomChars"
     }
+
+    fun parseSortTimeMillis(waktuSimpan: String?, tanggalPi: String?, idPi: String): Long {
+        val w = waktuSimpan?.trim().orEmpty()
+        if (w.isNotBlank()) {
+            parseFlexibleDateTime(w)?.let { return it }
+        }
+        val idMatch = Regex("PI-(\\d{4})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})").find(idPi)
+        if (idMatch != null) {
+            val (y, m, d, hh, mm, ss) = idMatch.destructured
+            parseFlexibleDateTime("$y-$m-$d $hh:$mm:$ss")?.let { return it }
+        }
+        val t = tanggalPi?.trim().orEmpty()
+        if (t.isNotBlank()) {
+            parseFlexibleDateTime(t)?.let { return it }
+        }
+        return 0L
+    }
+
+    private fun parseFlexibleDateTime(raw: String): Long? {
+        val utcFormats = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'"
+        )
+        for (pattern in utcFormats) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = java.util.TimeZone.getTimeZone("UTC")
+                }
+                sdf.parse(raw)?.let { return it.time }
+            } catch (_: Exception) {}
+        }
+
+        val localFormats = listOf(
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy-MM-dd'T'HH:mm:ss.SSS",
+            "yyyy-MM-dd'T'HH:mm:ss",
+            "dd/MM/yyyy HH:mm:ss",
+            "dd-MM-yyyy HH:mm:ss",
+            "dd/MM/yyyy HH:mm",
+            "dd-MM-yyyy HH:mm",
+            "yyyy-MM-dd",
+            "dd/MM/yyyy",
+            "dd-MM-yyyy"
+        )
+        for (pattern in localFormats) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.getDefault()).apply {
+                    isLenient = false
+                }
+                sdf.parse(raw)?.let { return it.time }
+            } catch (_: Exception) {}
+        }
+
+        // Try Indonesian date display e.g. "13 NOVEMBER 2026"
+        val parts = raw.trim().split(Regex("\\s+"))
+        if (parts.size == 3) {
+            val day = parts[0].toIntOrNull()
+            val monthIdx = BULAN_INDO.indexOfFirst { it.equals(parts[1], ignoreCase = true) }
+            val year = parts[2].toIntOrNull()
+            if (day != null && monthIdx >= 0 && year != null) {
+                val iso = String.format(Locale.US, "%04d-%02d-%02d", year, monthIdx + 1, day)
+                try {
+                    return SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso)?.time
+                } catch (_: Exception) {}
+            }
+        }
+        return null
+    }
 }

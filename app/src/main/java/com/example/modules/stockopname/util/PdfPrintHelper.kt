@@ -61,7 +61,7 @@ object PdfPrintHelper {
                 val safeToko = item.toko.ifBlank { "Toko" }.replace(Regex("[^a-zA-Z0-9_-]"), "_")
                 val info = PrintDocumentInfo.Builder("BA_${safeToko}_${item.id}.pdf")
                     .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
-                    .setPageCount(1)
+                    .setPageCount(pdfDocument?.pages?.size ?: 1)
                     .build()
                 callback?.onLayoutFinished(info, true)
             }
@@ -142,13 +142,11 @@ object PdfPrintHelper {
 
     private fun createPdfDocument(context: Context, item: StockOpname): PdfDocument {
         val document = PdfDocument()
-        val pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, 1).create()
-        val page = document.startPage(pageInfo)
-        val canvas: Canvas = page.canvas
+        val pageInfo1 = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, 1).create()
+        val page1 = document.startPage(pageInfo1)
 
-        drawDocumentPage(context, canvas, item)
+        drawDocumentPage(context, document, page1, item)
 
-        document.finishPage(page)
         return document
     }
 
@@ -161,7 +159,14 @@ object PdfPrintHelper {
         }
     }
 
-    private fun drawDocumentPage(context: Context, canvas: Canvas, item: StockOpname) {
+    private fun drawDocumentPage(
+        context: Context,
+        document: PdfDocument,
+        initialPage: PdfDocument.Page,
+        item: StockOpname
+    ) {
+        var currentPage = initialPage
+        var canvas: Canvas = currentPage.canvas
         val paintRegular = Paint().apply {
             color = Color.BLACK
             isAntiAlias = true
@@ -333,7 +338,7 @@ object PdfPrintHelper {
             }
         }
         item.lainnya.filter { it.isNotBlank() }.forEach {
-            checkedItems.add("Lainnya: $it")
+            checkedItems.add(it.trim())
         }
 
         val textPaint = TextPaint().apply {
@@ -408,8 +413,15 @@ object PdfPrintHelper {
             }
         }
 
-        // 7. FOOTER / TTD
-        val signatureY = Math.max(y + 35f, PAGE_HEIGHT - 130f)
+        // 7. FOOTER / TTD (langsung di bawah setelah Usulan perbaikan)
+        var signatureY = y + 28f
+        if (signatureY + 75f > PAGE_HEIGHT - 25f) {
+            document.finishPage(currentPage)
+            val pageInfo2 = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, 2).create()
+            currentPage = document.startPage(pageInfo2)
+            canvas = currentPage.canvas
+            signatureY = 55f
+        }
         paintRegular.textSize = 9.5f
 
         val leftCenterX = MARGIN_LEFT + 85f
@@ -433,5 +445,7 @@ object PdfPrintHelper {
         val icText = "( Inventory Control )"
         val icW = paintRegular.measureText(icText)
         canvas.drawText(icText, rightCenterX - (icW / 2f), signatureY + 68f, paintRegular)
+
+        document.finishPage(currentPage)
     }
 }

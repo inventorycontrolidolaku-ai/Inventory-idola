@@ -18,12 +18,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -32,13 +41,17 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,10 +60,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -63,10 +82,16 @@ import com.example.modules.pi.ui.components.HeaderTableBlue
 import com.example.modules.pi.ui.components.PhotoSlotCard
 import com.example.modules.pi.ui.components.PinkSelisih
 import com.example.modules.pi.ui.components.PinkSelisihBorder
-import com.example.modules.pi.ui.components.RewardGreen
-import com.example.modules.pi.ui.components.RewardGreenBorder
-import com.example.modules.pi.ui.components.RewardGreenText
 import com.example.modules.pi.util.DateUtils
+import com.example.ui.theme.HubInkPrimary
+import com.example.ui.theme.HubResponsivePair
+import com.example.ui.theme.HubResponsiveThree
+import com.example.ui.theme.HubStatusError
+import com.example.ui.theme.LocalHubViewportSpec
+import com.example.ui.theme.hubAdaptiveDialogWidth
+import com.example.ui.theme.minActionHeight
+import com.example.ui.theme.pdaFormFieldOrder
+import com.example.ui.theme.pdaScannerEnter
 import java.util.Calendar
 
 @Composable
@@ -76,6 +101,8 @@ fun FormBeritaAcaraScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
 
     var storeDropdownExpanded by remember { mutableStateOf(false) }
@@ -106,14 +133,14 @@ fun FormBeritaAcaraScreen(
     Column(
         modifier = modifier
             .verticalScroll(scrollState)
-            .padding(16.dp)
+            .padding(spec.screenPadding)
             .testTag("form_berita_acara_screen")
     ) {
         if (uiState.isEditMode) {
             EditModeBanner(
                 idPi = uiState.idPi,
                 onExitEditMode = { viewModel.resetToNewDocument() },
-                modifier = Modifier.padding(bottom = 12.dp)
+                modifier = Modifier.padding(bottom = spec.itemSpacing)
             )
         }
 
@@ -121,7 +148,7 @@ fun FormBeritaAcaraScreen(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 12.dp)
+                .padding(bottom = spec.itemSpacing)
                 .testTag("card_pi_brand_logos"),
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(12.dp),
@@ -130,7 +157,7 @@ fun FormBeritaAcaraScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = spec.cardPadding, vertical = if (spec.isCompactPda) 6.dp else 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -138,7 +165,7 @@ fun FormBeritaAcaraScreen(
                     contentDescription = "Logo Template Idolmart Group",
                     modifier = Modifier
                         .fillMaxWidth(0.9f)
-                        .height(50.dp),
+                        .height(if (spec.isCompactPda) 38.dp else 50.dp),
                     contentScale = ContentScale.Fit
                 )
             }
@@ -151,40 +178,89 @@ fun FormBeritaAcaraScreen(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Text(
                     text = "BERITA ACARA PHYSICAL INVENTORY (PI)",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
+                    fontSize = if (spec.isNarrowWidth) 13.5.sp else 15.sp,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(spec.itemSpacing))
+
+                val filteredDropdownStores = remember(uiState.stores, uiState.namaToko) {
+                    val q = uiState.namaToko.trim()
+                    if (q.isBlank()) {
+                        uiState.stores
+                    } else {
+                        uiState.stores.filter {
+                            it.namaToko.contains(q, ignoreCase = true) ||
+                                (it.kodeToko?.contains(q, ignoreCase = true) == true)
+                        }
+                    }
+                }
+                var showStorePickerDialog by remember { mutableStateOf(false) }
 
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
                         value = uiState.namaToko,
-                        onValueChange = { viewModel.onNamaTokoChanged(it) },
-                        label = { Text("Nama Toko") },
+                        onValueChange = {
+                            viewModel.onNamaTokoChanged(it)
+                            if (it.isNotBlank()) {
+                                storeDropdownExpanded = true
+                            }
+                        },
+                        label = { Text("Nama Toko (${uiState.stores.size} tersedia)") },
+                        placeholder = { Text("Ketik nama/kode atau ketuk daftar toko...") },
                         leadingIcon = { Icon(Icons.Default.Store, contentDescription = null) },
                         trailingIcon = {
-                            Icon(
-                                Icons.Default.ArrowDropDown,
-                                contentDescription = null,
-                                modifier = Modifier.clickable { storeDropdownExpanded = true }
-                            )
+                            IconButton(
+                                onClick = { showStorePickerDialog = true },
+                                modifier = Modifier.testTag("btn_open_store_picker")
+                            ) {
+                                Icon(
+                                    Icons.Default.ArrowDropDown,
+                                    contentDescription = "Pilih dari semua toko"
+                                )
+                            }
                         },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = { showStorePickerDialog = true }
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .pdaScannerEnter { showStorePickerDialog = true }
                             .testTag("input_nama_toko")
                     )
 
                     DropdownMenu(
-                        expanded = storeDropdownExpanded,
-                        onDismissRequest = { storeDropdownExpanded = false }
+                        expanded = storeDropdownExpanded && filteredDropdownStores.isNotEmpty(),
+                        onDismissRequest = { storeDropdownExpanded = false },
+                        modifier = Modifier.fillMaxWidth(0.88f)
                     ) {
-                        uiState.stores.take(40).forEach { store ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Cari di Semua Daftar Toko (${uiState.stores.size} Toko)...",
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            onClick = {
+                                storeDropdownExpanded = false
+                                showStorePickerDialog = true
+                            }
+                        )
+                        androidx.compose.material3.HorizontalDivider()
+                        filteredDropdownStores.take(50).forEach { store ->
                             DropdownMenuItem(
-                                text = { Text(store.namaToko) },
+                                text = {
+                                    Text(
+                                        text = store.namaToko,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                },
                                 onClick = {
                                     viewModel.onNamaTokoChanged(store.namaToko)
                                     storeDropdownExpanded = false
@@ -192,6 +268,48 @@ fun FormBeritaAcaraScreen(
                             )
                         }
                     }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${uiState.stores.size} toko aktif tersinkron",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.weight(1f)
+                    )
+                    androidx.compose.material3.TextButton(
+                        onClick = { showStorePickerDialog = true },
+                        modifier = Modifier
+                            .minActionHeight()
+                            .testTag("btn_browse_all_stores")
+                    ) {
+                        Text(
+                            text = "Pilih dari Daftar (${uiState.stores.size})",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                if (showStorePickerDialog) {
+                    PiFullStorePickerDialog(
+                        stores = uiState.stores,
+                        currentStore = uiState.namaToko,
+                        isLoading = uiState.isLoadingStores,
+                        onRefresh = { viewModel.loadStores(showAlert = false) },
+                        onSelect = { selected ->
+                            viewModel.onNamaTokoChanged(selected)
+                            showStorePickerDialog = false
+                            storeDropdownExpanded = false
+                        },
+                        onDismiss = { showStorePickerDialog = false }
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -229,46 +347,45 @@ fun FormBeritaAcaraScreen(
                     color = MaterialTheme.colorScheme.outline
                 )
 
-                Row(
+                HubResponsivePair(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = uiState.perStart,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Mulai", fontSize = 11.sp) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable {
+                    horizontalSpacing = 8.dp,
+                    verticalSpacing = 8.dp,
+                    first = { itemMod ->
+                        OutlinedTextField(
+                            value = uiState.perStart,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Mulai", fontSize = 11.sp) },
+                            modifier = itemMod.clickable {
                                 showDatePicker(uiState.perStart) {
                                     viewModel.onPeriodeChanged(it, uiState.perEnd)
                                 }
                             },
-                        enabled = false,
-                        colors = androidx.compose.material3.TextFieldDefaults.colors(
-                            disabledTextColor = MaterialTheme.colorScheme.onSurface
+                            enabled = false,
+                            colors = androidx.compose.material3.TextFieldDefaults.colors(
+                                disabledTextColor = MaterialTheme.colorScheme.onSurface
+                            )
                         )
-                    )
-
-                    OutlinedTextField(
-                        value = uiState.perEnd,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Selesai", fontSize = 11.sp) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable {
+                    },
+                    second = { itemMod ->
+                        OutlinedTextField(
+                            value = uiState.perEnd,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Selesai", fontSize = 11.sp) },
+                            modifier = itemMod.clickable {
                                 showDatePicker(uiState.perEnd) {
                                     viewModel.onPeriodeChanged(uiState.perStart, it)
                                 }
                             },
-                        enabled = false,
-                        colors = androidx.compose.material3.TextFieldDefaults.colors(
-                            disabledTextColor = MaterialTheme.colorScheme.onSurface
+                            enabled = false,
+                            colors = androidx.compose.material3.TextFieldDefaults.colors(
+                                disabledTextColor = MaterialTheme.colorScheme.onSurface
+                            )
                         )
-                    )
-                }
+                    }
+                )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -313,7 +430,7 @@ fun FormBeritaAcaraScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spec.sectionSpacing))
 
         // ================= I. HASIL PI GLOBAL =================
         Card(
@@ -322,7 +439,7 @@ fun FormBeritaAcaraScreen(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Surface(
                     color = HeaderTableBlue,
                     shape = RoundedCornerShape(6.dp),
@@ -332,7 +449,7 @@ fun FormBeritaAcaraScreen(
                         text = "I. HASIL PI GLOBAL",
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = Color.Black,
+                        color = HubInkPrimary,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
@@ -357,26 +474,6 @@ fun FormBeritaAcaraScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                CurrencyInputField(
-                    label = "3. Omset periode",
-                    value = uiState.omset,
-                    onValueChange = { viewModel.onOmsetChanged(it) },
-                    testTag = "input_omset"
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                CurrencyInputField(
-                    label = "4. BTK 0.35% (Otomatis)",
-                    value = uiState.btk,
-                    onValueChange = {},
-                    isReadOnly = true,
-                    subtitle = "Dihitung otomatis: Omset x 0.35%",
-                    testTag = "input_btk"
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -386,61 +483,29 @@ fun FormBeritaAcaraScreen(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = "5. Selisih stok sistem vs hasil PI (+/-)",
+                            text = "3. Selisih stok sistem vs hasil PI (+/-)",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF880E4F)
+                            color = HubStatusError
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Rp ${uiState.selisih}",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFFB71C1C)
+                            color = HubStatusError
                         )
                         Text(
                             text = "Rumus: Realisasi Stok Fisik - Realisasi Stok System",
                             fontSize = 10.sp,
-                            color = Color(0xFF880E4F)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, RewardGreenBorder, RoundedCornerShape(8.dp)),
-                    color = RewardGreen,
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            text = "6. Total PBH/Reward (Otomatis)",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = RewardGreenText
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Rp ${uiState.totalPbhReward}",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = RewardGreenText
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Rumus: BTK 0.35% + Selisih (Jika selisih > 0, nilainya Rp 0)",
-                            fontSize = 10.sp,
-                            color = RewardGreenText
+                            color = HubStatusError.copy(alpha = 0.85f)
                         )
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spec.sectionSpacing))
 
         // ================= II. CEKLIST SEBELUM PI =================
         Card(
@@ -449,7 +514,7 @@ fun FormBeritaAcaraScreen(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -516,7 +581,7 @@ fun FormBeritaAcaraScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spec.sectionSpacing))
 
         // ================= III. CEKLIST SAAT PI =================
         Card(
@@ -525,7 +590,7 @@ fun FormBeritaAcaraScreen(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -592,7 +657,7 @@ fun FormBeritaAcaraScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spec.sectionSpacing))
 
         // ================= CATATAN =================
         Card(
@@ -601,7 +666,7 @@ fun FormBeritaAcaraScreen(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Text(
                     text = "Catatan Berita Acara",
                     fontWeight = FontWeight.Bold,
@@ -616,6 +681,7 @@ fun FormBeritaAcaraScreen(
                     placeholder = { Text("Tulis catatan dokumen toko, retur, MKT, LSPB, dll...") },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager, moveNextOnEnter = false)
                         .testTag("input_catatan"),
                     minLines = 3,
                     maxLines = 6
@@ -623,7 +689,7 @@ fun FormBeritaAcaraScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spec.sectionSpacing))
 
         // ================= TANDA TANGAN =================
         Card(
@@ -632,7 +698,7 @@ fun FormBeritaAcaraScreen(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Text(
                     text = DateUtils.getCityDateFormatted(dateStr = uiState.tglPi),
                     fontWeight = FontWeight.Bold,
@@ -642,33 +708,38 @@ fun FormBeritaAcaraScreen(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Row(
+                HubResponsiveThree(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                        Text("Mengetahui,", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
-                        Text("SPV Area", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Spacer(modifier = Modifier.height(28.dp))
-                        Text("(.......................)", fontSize = 11.sp)
+                    spacing = 8.dp,
+                    first = { mod ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = mod) {
+                            Text("Mengetahui,", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                            Text("SPV Area", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Spacer(modifier = Modifier.height(if (spec.isCompactPda) 18.dp else 28.dp))
+                            Text("(.......................)", fontSize = 11.sp)
+                        }
+                    },
+                    second = { mod ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = mod) {
+                            Text("Dibuat:", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                            Text("Kepala Toko", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Spacer(modifier = Modifier.height(if (spec.isCompactPda) 18.dp else 28.dp))
+                            Text("(.......................)", fontSize = 11.sp)
+                        }
+                    },
+                    third = { mod ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = mod) {
+                            if (!spec.isNarrowWidth) Text("", fontSize = 11.sp)
+                            Text("Leader PI", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Spacer(modifier = Modifier.height(if (spec.isCompactPda) 18.dp else 28.dp))
+                            Text("(.......................)", fontSize = 11.sp)
+                        }
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                        Text("Dibuat:", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
-                        Text("Kepala Toko", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Spacer(modifier = Modifier.height(28.dp))
-                        Text("(.......................)", fontSize = 11.sp)
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                        Text("", fontSize = 11.sp)
-                        Text("Leader PI", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Spacer(modifier = Modifier.height(28.dp))
-                        Text("(.......................)", fontSize = 11.sp)
-                    }
-                }
+                )
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spec.sectionSpacing))
 
         // ================= LAPORAN STOK TOKO (DATA SPREADSHEET) =================
         Card(
@@ -677,7 +748,7 @@ fun FormBeritaAcaraScreen(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Surface(
                     color = HeaderTableBlue,
                     shape = RoundedCornerShape(6.dp),
@@ -687,7 +758,7 @@ fun FormBeritaAcaraScreen(
                         text = "LAPORAN STOK TOKO (Data untuk Spreadsheet)",
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = Color.Black,
+                        color = HubInkPrimary,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
@@ -697,8 +768,12 @@ fun FormBeritaAcaraScreen(
                     value = uiState.repNamaToko,
                     onValueChange = { viewModel.onRepNamaTokoChanged(it) },
                     label = { Text("Nama Toko") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager, moveNextOnEnter = true),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) })
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -727,13 +802,20 @@ fun FormBeritaAcaraScreen(
                     value = uiState.repPersenBuffer,
                     onValueChange = { viewModel.onRepPersenBufferChanged(it) },
                     label = { Text("% Buffer") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pdaFormFieldOrder(focusManager, moveNextOnEnter = false, onTerminalAction = { focusManager.clearFocus() }),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spec.sectionSpacing))
 
         // ================= DOKUMENTASI FOTO =================
         Card(
@@ -742,7 +824,7 @@ fun FormBeritaAcaraScreen(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Text(
                     text = "DOKUMENTASI FOTO INVENTORY",
                     fontWeight = FontWeight.Bold,
@@ -763,25 +845,29 @@ fun FormBeritaAcaraScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(
+                HubResponsivePair(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    PhotoSlotCard(
-                        title = "Buffer Foto 1",
-                        base64Data = uiState.imgBuffer1Base64,
-                        onPhotoSelected = { uri -> viewModel.setPhotoUri("buffer1", uri, context) },
-                        onClearPhoto = { viewModel.clearPhoto("buffer1") },
-                        modifier = Modifier.weight(1f)
-                    )
-                    PhotoSlotCard(
-                        title = "Buffer Foto 2",
-                        base64Data = uiState.imgBuffer2Base64,
-                        onPhotoSelected = { uri -> viewModel.setPhotoUri("buffer2", uri, context) },
-                        onClearPhoto = { viewModel.clearPhoto("buffer2") },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                    horizontalSpacing = 10.dp,
+                    verticalSpacing = 10.dp,
+                    first = { itemMod ->
+                        PhotoSlotCard(
+                            title = "Buffer Foto 1",
+                            base64Data = uiState.imgBuffer1Base64,
+                            onPhotoSelected = { uri -> viewModel.setPhotoUri("buffer1", uri, context) },
+                            onClearPhoto = { viewModel.clearPhoto("buffer1") },
+                            modifier = itemMod
+                        )
+                    },
+                    second = { itemMod ->
+                        PhotoSlotCard(
+                            title = "Buffer Foto 2",
+                            base64Data = uiState.imgBuffer2Base64,
+                            onPhotoSelected = { uri -> viewModel.setPhotoUri("buffer2", uri, context) },
+                            onClearPhoto = { viewModel.clearPhoto("buffer2") },
+                            modifier = itemMod
+                        )
+                    }
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -792,29 +878,33 @@ fun FormBeritaAcaraScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(
+                HubResponsivePair(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    PhotoSlotCard(
-                        title = "Display Foto 1",
-                        base64Data = uiState.imgDisplay1Base64,
-                        onPhotoSelected = { uri -> viewModel.setPhotoUri("display1", uri, context) },
-                        onClearPhoto = { viewModel.clearPhoto("display1") },
-                        modifier = Modifier.weight(1f)
-                    )
-                    PhotoSlotCard(
-                        title = "Display Foto 2",
-                        base64Data = uiState.imgDisplay2Base64,
-                        onPhotoSelected = { uri -> viewModel.setPhotoUri("display2", uri, context) },
-                        onClearPhoto = { viewModel.clearPhoto("display2") },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                    horizontalSpacing = 10.dp,
+                    verticalSpacing = 10.dp,
+                    first = { itemMod ->
+                        PhotoSlotCard(
+                            title = "Display Foto 1",
+                            base64Data = uiState.imgDisplay1Base64,
+                            onPhotoSelected = { uri -> viewModel.setPhotoUri("display1", uri, context) },
+                            onClearPhoto = { viewModel.clearPhoto("display1") },
+                            modifier = itemMod
+                        )
+                    },
+                    second = { itemMod ->
+                        PhotoSlotCard(
+                            title = "Display Foto 2",
+                            base64Data = uiState.imgDisplay2Base64,
+                            onPhotoSelected = { uri -> viewModel.setPhotoUri("display2", uri, context) },
+                            onClearPhoto = { viewModel.clearPhoto("display2") },
+                            modifier = itemMod
+                        )
+                    }
+                )
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(if (spec.isCompactPda) 16.dp else 24.dp))
 
         // ================= TOMBOL CETAK & SIMPAN =================
         Card(
@@ -822,7 +912,7 @@ fun FormBeritaAcaraScreen(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
             shape = RoundedCornerShape(12.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(spec.cardPadding)) {
                 Text(
                     text = "Cetak Berita Acara & Simpan ke Spreadsheet",
                     fontWeight = FontWeight.Bold,
@@ -875,5 +965,247 @@ fun FormBeritaAcaraScreen(
         }
 
         Spacer(modifier = Modifier.height(90.dp))
+    }
+}
+
+@Composable
+private fun PiFullStorePickerDialog(
+    stores: List<com.example.modules.pi.data.model.StoreInfo>,
+    currentStore: String,
+    isLoading: Boolean,
+    onRefresh: () -> Unit,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredStores = remember(stores, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isBlank()) {
+            stores
+        } else {
+            stores.filter {
+                it.namaToko.contains(q, ignoreCase = true) ||
+                    (it.kodeToko?.contains(q, ignoreCase = true) == true)
+            }
+        }
+    }
+
+    val spec = LocalHubViewportSpec.current
+    val focusManager = LocalFocusManager.current
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .hubAdaptiveDialogWidth()
+                .fillMaxHeight(if (spec.isCompactPda) 0.94f else 0.84f)
+                .testTag("dialog_pi_store_picker"),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = if (spec.isCompactPda) 12.dp else 16.dp,
+                                vertical = if (spec.isCompactPda) 6.dp else 12.dp
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Pilih Toko Pelaksanaan PI",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = if (spec.isCompactPda) 14.sp else 15.sp
+                            )
+                            Text(
+                                text = "Total ${stores.size} toko aktif • Menampilkan ${filteredStores.size}",
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 11.sp
+                            )
+                        }
+                        IconButton(
+                            onClick = onRefresh,
+                            enabled = !isLoading
+                        ) {
+                            if (isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Default.Refresh,
+                                    contentDescription = "Muat ulang toko",
+                                    tint = Color.White
+                                )
+                            }
+                        }
+                        IconButton(onClick = onDismiss) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Tutup",
+                                tint = Color.White
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Cari kode atau nama toko...") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "Bersihkan pencarian")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(
+                        onSearch = {
+                            if (filteredStores.size == 1) {
+                                onSelect(filteredStores.first().namaToko)
+                            } else {
+                                focusManager.clearFocus()
+                            }
+                        }
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(if (spec.isCompactPda) 10.dp else 14.dp)
+                        .pdaScannerEnter {
+                            if (filteredStores.size == 1) {
+                                onSelect(filteredStores.first().namaToko)
+                            } else {
+                                focusManager.clearFocus()
+                            }
+                        }
+                        .testTag("input_search_store_dialog")
+                )
+
+                HorizontalDivider()
+
+                if (filteredStores.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "Toko tidak ditemukan untuk \"$searchQuery\"",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                            if (searchQuery.isNotBlank()) {
+                                Spacer(Modifier.height(10.dp))
+                                Button(
+                                    onClick = { onSelect(searchQuery.trim().uppercase()) },
+                                    modifier = Modifier.minActionHeight()
+                                ) {
+                                    Text("Gunakan \"${searchQuery.trim().uppercase()}\"")
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(filteredStores, key = { "${it.kodeToko}_${it.namaToko}" }) { store ->
+                            val isSelected = currentStore.equals(store.namaToko, ignoreCase = true)
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minActionHeight()
+                                    .clickable { onSelect(store.namaToko) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    if (!store.kodeToko.isNullOrBlank()) {
+                                        Surface(
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                text = store.kodeToko,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = store.namaToko,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (isSelected) {
+                                        Icon(
+                                            Icons.Default.CheckCircle,
+                                            contentDescription = "Terpilih",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.minActionHeight()
+                    ) {
+                        Text("Tutup")
+                    }
+                }
+            }
+        }
     }
 }
